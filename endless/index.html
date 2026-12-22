@@ -298,6 +298,8 @@ function startFloor(){
     ["Idle","Walk","Attack","Shoot","Hurt","Faint"].forEach(a=>spriteImg(sp.dex,a,em.shiny));
   }
   ["Idle","Walk","Attack","Shoot","Hurt","Faint"].forEach(a=>spriteImg(pm.dex,a,pm.shiny));
+  B.player.invuln=1.0;
+  document.querySelector(".foot").style.display="none";
   banner(boss?("⚔️ BOSS · "+DEX[B.enemies[0].mon.dex].name):("第 "+G.floor+" 层 · "+biome().name));
   beep(boss?196:523,0.25,"triangle",0.08);
   refreshHud();
@@ -305,14 +307,14 @@ function startFloor(){
 function banner(txt){ const b=$("banner"); b.textContent=txt; b.style.opacity=1; setTimeout(()=>b.style.opacity=0,1700); }
 let toastTimer=null;
 function toast(txt){ const t=$("toast"); t.textContent=txt; t.style.opacity=1; clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.style.opacity=0,1900); }
-function hideAll(){ ["scrStart","scrPick","scrReward","scrOver","scrPause"].forEach(id=>$(id).classList.add("hidden")); $("hud").classList.add("hidden"); }
+function hideAll(){ document.querySelector(".foot").style.display=""; ["scrStart","scrPick","scrReward","scrOver","scrPause"].forEach(id=>$(id).classList.add("hidden")); $("hud").classList.add("hidden"); }
 
 function dmgCalc(attMon,defMon,move){
   const sp=DEX[attMon.dex];
   const stab=sp.types.includes(move.type)?1.3:1;
   const eff=typeEff(move.type,DEX[defMon.dex].types);
   let d=move.power*sp.atk*(1+(attMon.level-1)*0.075)*stab*eff*rnd(0.9,1.1);
-  if(G.team.includes(attMon)) d*=1+G.atkBonus; else d*=Math.min(0.8,0.4+G.floor*0.009)*(attMon.dmgScale||1);
+  if(G.team.includes(attMon)) d*=1+G.atkBonus; else d*=Math.min(0.78,0.31+G.floor*0.008)*(attMon.dmgScale||1);
   return {d:Math.max(1,Math.round(d)),eff};
 }
 function hurt(ent,amount,eff,attType){
@@ -382,7 +384,7 @@ function fireMove(ent,move,target){
   const col=TCOLOR[move.type];
   beep(move.kind==="meteor"?300:600,0.1,"square",0.04);
   if(move.kind==="proj"||move.kind==="spread"){
-    const n=move.kind==="spread"?5:1;
+    const n=move.kind==="spread"?(ent.side==="e"?3:5):1;
     for(let i=0;i<n;i++){ const a=base+(i-(n-1)/2)*0.16;
       B.projs.push({x:ent.x,y:ent.y-30,vx:Math.cos(a)*520,vy:Math.sin(a)*520,side:ent.side,move,att:ent.mon,t:0,life:1.1,r:move.kind==="spread"?7:9,color:col}); }
   }else if(move.kind==="nova"){
@@ -475,7 +477,7 @@ function updateEnt(ent,dt){
     ent.statusT-=dt; ent.dotT-=dt;
     if(ent.statusT<=0) ent.status=null;
     else if((ent.status==="burn"||ent.status==="poison")&&ent.dotT<=0){ ent.dotT=1;
-      ent.mon.hp=Math.max(0,ent.mon.hp-Math.max(1,Math.round(ent.mon.maxHp*0.03)));
+      ent.mon.hp=Math.max(0,ent.mon.hp-Math.max(1,Math.round(ent.mon.maxHp*0.02)));
       B.floats.push({x:ent.x,y:ent.y-64,txt:ent.status==="burn"?"🔥":"☠️",color:"#fca5a5",t:0});
       if(ent.mon.hp<=0) faint(ent); refreshHud(); }
   }
@@ -602,8 +604,11 @@ function drawEnt(ent){
     ctx.drawImage(img,frame*fw,row*fh,fw,fh,ent.x-ax*ent.scale,ent.y-ay*ent.scale,dw,dh);
     ctx.restore();
   }else{
-    ctx.fillStyle=TCOLOR[sp.types[0]];
-    ctx.beginPath(); ctx.arc(ent.x,ent.y-30,26,0,6.29); ctx.fill();
+    const pi=spriteImg(ent.mon.dex,"portrait",ent.mon.shiny);
+    if(pi.complete&&pi.naturalWidth){ ctx.imageSmoothingEnabled=false;
+      ctx.drawImage(pi,ent.x-34,ent.y-78,68,68); }
+    else{ ctx.fillStyle=TCOLOR[sp.types[0]];
+      ctx.beginPath(); ctx.arc(ent.x,ent.y-30,26,0,6.29); ctx.fill(); }
   }
   ctx.globalAlpha=1;
   // 血条（敌人）
@@ -856,7 +861,7 @@ function showStart(){
 function showPick(){
   hideAll(); $("scrPick").classList.remove("hidden");
   const grid=$("starterGrid"); grid.innerHTML="";
-  STARTERS.forEach(dex=>{
+  STARTERS.forEach(dex=>{ ["Idle","Walk","Attack","Shoot","Hurt","Faint"].forEach(a=>spriteImg(dex,a,false));
     const sp=DEX[dex]; if(!sp) return;
     const d=document.createElement("div"); d.className="card";
     d.innerHTML='<img src="'+ASSET+dex+'/portrait.png" style="width:84px;height:84px"><div class="nm">'+sp.name+'</div><div class="tp">'+typeChips(sp)+'</div>';
