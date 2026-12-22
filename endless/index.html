@@ -70,6 +70,43 @@ h1{font-size:clamp(28px,7vw,52px);margin:0 0 4px;text-shadow:0 3px 0 #b8860b,0 6
 #pauseBtn{pointer-events:auto}
 .big{font-size:clamp(24px,6vw,40px);font-weight:900;margin:0 0 8px}
 .statline{font-size:16px;line-height:1.9;text-align:center}
+/* 紧凑布局：一屏内完成，不用滑动 */
+#scrReward{justify-content:flex-start;padding:10px 12px 64px;overflow:hidden}
+#scrReward .big{font-size:23px;margin:0}
+#scrReward .sub{margin:2px 0 7px;font-size:13px}
+#rewardGrid{gap:8px;flex-wrap:nowrap}
+.reward{width:31vw;max-width:175px;padding:8px 10px}
+.reward .ic{font-size:23px;display:inline-block;vertical-align:middle;margin-right:5px}
+.reward b{display:inline-block;font-size:15px;margin:0;vertical-align:middle}
+.reward small{font-size:12px;line-height:1.35;margin-top:3px}
+#shopTitle{font-size:16px!important;margin-top:9px!important}
+.shoprow{flex-wrap:nowrap;gap:6px;margin:5px 0;max-width:98vw}
+.shopitem{min-width:0;padding:6px 9px;border-radius:11px}
+.shopitem b{font-size:13px;white-space:nowrap}
+.shopitem small{font-size:12px;white-space:nowrap}
+#teamGrid{gap:6px;flex-wrap:wrap;margin-top:4px!important}
+#teamGrid .card{width:102px;padding:5px 4px;border-radius:12px}
+#teamGrid .card img{width:40px;height:40px}
+#teamGrid .nm{font-size:13px}
+#teamGrid .tp{font-size:11px}
+#teamGrid .sub{margin:2px 0 0;font-size:12px}
+#nextBtn{position:fixed;bottom:calc(env(safe-area-inset-bottom) + 10px);left:50%;transform:translateX(-50%);z-index:22;padding:11px 40px;margin:0}
+#nextBtn:active{transform:translateX(-50%) translateY(3px)}
+#rToast{position:fixed;top:12px;left:0;right:0;text-align:center;font-weight:800;font-size:15px;text-shadow:0 2px 6px #000;opacity:0;transition:opacity .25s;pointer-events:none;z-index:23}
+#scrPick{justify-content:flex-start;padding-top:14px}
+#scrPick .big{font-size:25px}
+#scrPick .sub{margin-bottom:9px}
+#starterGrid{gap:8px}
+#starterGrid .card{width:92px;padding:7px 4px}
+#starterGrid .card img{width:54px;height:54px}
+@media (max-width:640px){ .shoprow{flex-wrap:wrap} #scrReward{overflow-y:auto} }
+@media (max-height:500px){
+  #scrReward .big{font-size:20px}
+  .reward{padding:6px 8px}.reward .ic{font-size:19px}.reward small{font-size:11px}
+  #teamGrid .card img{width:32px;height:32px}
+  #starterGrid .card img{width:44px;height:44px}
+}
+
 </style>
 </head>
 <body>
@@ -119,10 +156,11 @@ h1{font-size:clamp(28px,7vw,52px);margin:0 0 4px;text-shadow:0 3px 0 #b8860b,0 6
 </div>
 
 <div id="scrReward" class="screen hidden">
+  <div id="rToast"></div>
   <div class="big" id="rewardTitle">胜利！</div>
   <p class="sub" id="rewardSub"></p>
   <div class="grid" id="rewardGrid"></div>
-  <div class="big" style="font-size:20px;margin-top:16px">🛒 商店</div>
+  <div class="big" id="shopTitle">🛒 商店</div>
   <div class="shoprow" id="shopRow"></div>
   <div class="grid" id="teamGrid" style="margin-top:6px"></div>
   <button class="btn" id="nextBtn">进入下一层 →</button>
@@ -791,7 +829,7 @@ function winFloor(caught){ prefetchNext(); startMusic("menu");
   });
   renderRewardSide();
 }
-function renderRewardSide(){
+function renderRewardSide(){ if(G) saveRun();
   const row=$("shopRow"); row.innerHTML="";
   SHOP.forEach(it=>{
     const d=document.createElement("div"); d.className="shopitem";
@@ -1131,6 +1169,8 @@ function drawCatchBall(){
     drawBall(e.x,e.y-30,19,c.kind,0,clamp(c.t/0.3,0,1));
   }
 }
+document.addEventListener("visibilitychange",()=>{ if(document.hidden&&G&&B&&!B.over) saveRun(); });
+window.addEventListener("pagehide",()=>{ if(G&&B&&!B.over) saveRun(); });
 showStart();
 </script>
 </body>
