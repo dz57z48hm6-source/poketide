@@ -106,7 +106,51 @@ h1{font-size:clamp(28px,7vw,52px);margin:0 0 4px;text-shadow:0 3px 0 #b8860b,0 6
   #teamGrid .card img{width:32px;height:32px}
   #starterGrid .card img{width:44px;height:44px}
 }
+/* 奖励页真一屏：横屏不裁切、竖屏不滑动，底部按钮不被说明文字压住 */
+#scrReward{height:100dvh;overflow-y:auto;padding-bottom:calc(env(safe-area-inset-bottom) + 58px)}
+body:has(#scrReward:not(.hidden)) .foot{display:none}
+@media (max-width:640px){
+  #shopRow{display:grid;grid-template-columns:repeat(4,1fr);width:100%;gap:6px}
+  #shopRow .shopitem{padding:6px 2px}
+  #shopRow .shopitem b{font-size:12px}
+  #shopRow .shopitem small{font-size:11px}
+  #teamGrid .card{width:31vw;max-width:118px}
+  #teamGrid .card img{width:36px;height:36px}
+}
+@media (max-height:500px){
+  #scrReward{padding-top:6px}
+  #scrReward .big{font-size:19px;line-height:1.15}
+  #scrReward .sub{font-size:12px;line-height:1.3;margin:1px 0 5px}
+  .reward{padding:5px 8px}
+  .reward .ic{font-size:17px}
+  .reward b{font-size:14px}
+  .reward small{font-size:11px;line-height:1.25;margin-top:1px}
+  #shopTitle{font-size:14px!important;margin-top:6px!important}
+  #shopRow{margin:3px 0}
+  #shopRow .shopitem{padding:4px 8px}
+  #shopRow .shopitem b{display:inline;font-size:12px;margin-right:4px}
+  #shopRow .shopitem small{display:inline;font-size:11px}
+  #teamGrid{flex-wrap:nowrap;margin-top:2px!important}
+  #teamGrid .card{width:104px;padding:3px 2px}
+  #teamGrid .card img{width:26px;height:26px}
+  #teamGrid .nm{font-size:12px;line-height:1.2}
+  #teamGrid .tp{font-size:10px;line-height:1.25}
+  #teamGrid .sub{display:none}
+  #nextBtn{padding:9px 34px;font-size:16px}
+}
 
+/* 精灵仓库 */
+#scrBox{justify-content:flex-start;overflow-y:auto;padding:14px 12px 84px}
+#scrBox .card{width:96px;padding:6px 4px;border-radius:13px}
+#scrBox .card img{width:46px;height:46px}
+#scrBox .nm{font-size:13px}
+#scrBox .tp{font-size:11px}
+#scrBox .sortbtn{padding:7px 14px;font-size:13px;margin:0}
+#releaseBtn{padding:7px 14px;font-size:13px;margin:0;color:#fca5a5}
+#boxCloseBtn{position:fixed;bottom:calc(env(safe-area-inset-bottom) + 10px);left:50%;transform:translateX(-50%);z-index:22;padding:11px 40px;margin:0}
+#boxCloseBtn:active{transform:translateX(-50%) translateY(3px)}
+#boxBtn{position:fixed;bottom:calc(env(safe-area-inset-bottom) + 10px);left:12px;z-index:22;padding:11px 18px;margin:0;font-size:15px}
+#boxBtn:active{transform:translateY(3px)}
 </style>
 </head>
 <body>
@@ -163,7 +207,24 @@ h1{font-size:clamp(28px,7vw,52px);margin:0 0 4px;text-shadow:0 3px 0 #b8860b,0 6
   <div class="big" id="shopTitle">🛒 商店</div>
   <div class="shoprow" id="shopRow"></div>
   <div class="grid" id="teamGrid" style="margin-top:6px"></div>
+  <button class="btn ghost" id="boxBtn">📦 仓库</button>
   <button class="btn" id="nextBtn">进入下一层 →</button>
+</div>
+
+<div id="scrBox" class="screen hidden">
+  <div class="big" style="font-size:24px">📦 精灵仓库</div>
+  <p class="sub" id="boxHint" style="margin-bottom:8px">点仓库精灵加入队伍；队伍满时先点仓库精灵，再点队伍成员交换；点队伍成员可存入仓库</p>
+  <div style="display:flex;gap:7px;flex-wrap:wrap;justify-content:center;margin-bottom:8px">
+    <button class="btn ghost sortbtn" data-sort="dex">按图鉴排序</button>
+    <button class="btn ghost sortbtn" data-sort="level">按等级排序</button>
+    <button class="btn ghost sortbtn" data-sort="bst">按种族值排序</button>
+    <button class="btn ghost" id="releaseBtn">放生选中</button>
+  </div>
+  <div class="big" style="font-size:16px;margin:2px 0 5px">⚔️ 出战队伍 <span id="boxTeamCount"></span></div>
+  <div class="grid" id="boxTeamGrid" style="gap:7px"></div>
+  <div class="big" style="font-size:16px;margin:10px 0 5px">📦 仓库 <span id="boxCount"></span></div>
+  <div class="grid" id="boxGrid" style="gap:7px;max-width:900px"></div>
+  <button class="btn" id="boxCloseBtn">返回备战</button>
 </div>
 
 <div id="scrOver" class="screen hidden">
@@ -252,7 +313,7 @@ const STARTERS=[1,4,7,152,155,158,252,255,258,25,133,447];
 let G=null;
 function newRun(starterDex){
   G={floor:1,money:120,balls:{poke:5,great:2,ultra:0},potions:2,revives:1,
-     team:[makeMon(starterDex,6)],cur:0,caught:new Set([starterDex]),kills:0,catches:0,
+     team:[makeMon(starterDex,6)],box:[],cur:0,caught:new Set([starterDex]),kills:0,catches:0,
      atkBonus:0,spdBonus:0,over:false};
 }
 function makeMon(dex,level,shiny){
@@ -346,7 +407,7 @@ function startFloor(){
 function banner(txt){ const b=$("banner"); b.textContent=txt; b.style.opacity=1; setTimeout(()=>b.style.opacity=0,1700); }
 let toastTimer=null;
 function toast(txt){ const t=$("toast"); t.textContent=txt; t.style.opacity=1; clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.style.opacity=0,1900); }
-function hideAll(){ document.querySelector(".foot").style.display=""; ["scrStart","scrPick","scrReward","scrOver","scrPause"].forEach(id=>$(id).classList.add("hidden")); $("hud").classList.add("hidden"); }
+function hideAll(){ document.querySelector(".foot").style.display=""; ["scrStart","scrPick","scrReward","scrOver","scrPause","scrBox"].forEach(id=>$(id).classList.add("hidden")); $("hud").classList.add("hidden"); }
 
 function dmgCalc(attMon,defMon,move){
   const sp=DEX[attMon.dex];
@@ -473,7 +534,7 @@ function resolveCatch(){
     e.dead=true; G.catches++; G.caught.add(e.mon.dex);
     const m=e.mon; m.hp=Math.max(1,Math.round(m.maxHp*0.5)); m.cds=[0,0,0,0];
     if(G.team.length<6){ G.team.push(m); banner("🎉 收服了 "+DEX[m.dex].name+"！"); }
-    else { G.money+=150; banner("队伍已满，"+DEX[m.dex].name+" 换成 150 金币"); }
+    else { G.box.push(m); banner("🎉 收服了 "+DEX[m.dex].name+"，已存入仓库！"); }
     beep(988,0.35,"triangle",0.09);
     if(!B.over){ B.over=true; setTimeout(()=>winFloor(true),1000); }
   }else{
@@ -829,7 +890,7 @@ function winFloor(caught){ prefetchNext(); startMusic("menu");
   });
   renderRewardSide();
 }
-function renderRewardSide(){ if(G) saveRun();
+function renderRewardSide(){ if(G) saveRun(); const bb=$("boxBtn"); if(bb) bb.textContent="📦 仓库 ("+(G.box?G.box.length:0)+")";
   const row=$("shopRow"); row.innerHTML="";
   SHOP.forEach(it=>{
     const d=document.createElement("div"); d.className="shopitem";
@@ -883,13 +944,15 @@ function saveRun(){
   try{ localStorage.setItem("pokeEndlessRun",JSON.stringify({
     floor:G.floor,money:G.money,balls:G.balls,potions:G.potions,revives:G.revives,
     team:G.team.map(m=>({dex:m.dex,level:m.level,xp:m.xp,hp:m.hp,maxHp:m.maxHp,shiny:m.shiny})),
+    box:(G.box||[]).map(m=>({dex:m.dex,level:m.level,xp:m.xp,hp:m.hp,maxHp:m.maxHp,shiny:m.shiny})),
     cur:G.cur,caught:[...G.caught],kills:G.kills,catches:G.catches,atkBonus:G.atkBonus,spdBonus:G.spdBonus})); }catch(e){}
 }
 function loadRun(){
   try{ const s=JSON.parse(localStorage.getItem("pokeEndlessRun")); if(!s||!s.team||!s.team.length) return false;
     G={floor:s.floor,money:s.money,balls:s.balls,potions:s.potions,revives:s.revives,cur:s.cur||0,
        caught:new Set(s.caught||[]),kills:s.kills||0,catches:s.catches||0,atkBonus:s.atkBonus||0,spdBonus:s.spdBonus||0,over:false,
-       team:s.team.map(t=>{ const m=makeMon(t.dex,t.level,t.shiny); m.xp=t.xp||0; m.maxHp=t.maxHp||m.maxHp; m.hp=clamp(t.hp,0,m.maxHp); return m; })};
+       team:s.team.map(t=>{ const m=makeMon(t.dex,t.level,t.shiny); m.xp=t.xp||0; m.maxHp=t.maxHp||m.maxHp; m.hp=clamp(t.hp,0,m.maxHp); return m; }),
+       box:(s.box||[]).filter(t=>DEX[t.dex]).map(t=>{ const m=makeMon(t.dex,t.level,t.shiny); m.xp=t.xp||0; m.maxHp=t.maxHp||m.maxHp; m.hp=clamp(t.hp,0,m.maxHp); return m; })};
     if(G.team.every(m=>m.hp<=0)) return false;
     if(G.team[G.cur].hp<=0) G.cur=G.team.findIndex(m=>m.hp>0);
     return true;
@@ -1169,6 +1232,79 @@ function drawCatchBall(){
     drawBall(e.x,e.y-30,19,c.kind,0,clamp(c.t/0.3,0,1));
   }
 }
+// ---------- 精灵仓库 ----------
+let boxSel=-1, boxSort="dex";
+function monCard(m,sel){
+  const sp=DEX[m.dex], d=document.createElement("div");
+  d.className="card"+(sel?" sel":"");
+  d.innerHTML='<img src="'+portraitUrl(m.dex,m.shiny)+'"><div class="nm">'+(m.shiny?"✨":"")+sp.name+'</div>'+
+    '<div class="tp">#'+String(m.dex).padStart(4,"0")+' Lv'+m.level+'</div>'+
+    '<div class="tp">'+typeChips(sp)+'</div>'+
+    '<div class="tp">HP '+Math.ceil(m.hp)+"/"+m.maxHp+(m.hp<=0?' <span style="color:#f87171">倒下</span>':"")+'</div>';
+  return d;
+}
+function sortBox(mode){
+  boxSort=mode;
+  if(mode==="dex") G.box.sort((a,b)=>a.dex-b.dex||b.level-a.level);
+  else if(mode==="level") G.box.sort((a,b)=>b.level-a.level||a.dex-b.dex);
+  else if(mode==="bst") G.box.sort((a,b)=>DEX[b.dex].bst-DEX[a.dex].bst||a.dex-b.dex);
+  boxSel=-1; saveRun(); renderBox();
+}
+function renderBox(){
+  $("boxTeamCount").textContent="("+G.team.length+"/6)";
+  $("boxCount").textContent="("+G.box.length+" 只)";
+  const tg=$("boxTeamGrid"); tg.innerHTML="";
+  G.team.forEach((m,i)=>{
+    const d=monCard(m,i===G.cur);
+    d.onclick=()=>{
+      if(boxSel>=0&&G.box[boxSel]){
+        const tmp=G.team[i]; G.team[i]=G.box[boxSel]; G.box[boxSel]=tmp;
+        tmp.hp=tmp.maxHp; boxSel=-1;
+        toast(DEX[G.team[i].dex].name+" 加入队伍，"+DEX[tmp.dex].name+" 存入仓库");
+      }else if(G.team.length>1){
+        const out=G.team.splice(i,1)[0]; out.hp=out.maxHp; G.box.push(out);
+        if(G.cur>=G.team.length) G.cur=0;
+        if(G.team[G.cur].hp<=0){ const k=G.team.findIndex(x=>x.hp>0); if(k>=0)G.cur=k; }
+        toast(DEX[out.dex].name+" 已存入仓库并恢复体力");
+      }else toast("队伍至少保留 1 只");
+      saveRun(); renderBox();
+    };
+    tg.appendChild(d);
+  });
+  const bg=$("boxGrid"); bg.innerHTML="";
+  if(!G.box.length){
+    const p=document.createElement("p"); p.className="sub";
+    p.textContent="仓库是空的。队伍满 6 只后再收服的精灵会自动存进来，也可以把队伍成员存进来。";
+    bg.appendChild(p);
+  }
+  G.box.forEach((m,i)=>{
+    const d=monCard(m,i===boxSel);
+    d.onclick=()=>{
+      if(G.team.length<6){
+        G.box.splice(i,1); G.team.push(m); boxSel=-1;
+        toast(DEX[m.dex].name+" 加入队伍！");
+        saveRun(); renderBox();
+      }else{
+        boxSel=(boxSel===i?-1:i);
+        $("boxHint").textContent=boxSel>=0
+          ? "已选中 "+DEX[m.dex].name+"，点上方队伍成员与它交换"
+          : "点仓库精灵加入队伍；队伍满时先点仓库精灵，再点队伍成员交换；点队伍成员可存入仓库";
+        renderBox();
+      }
+    };
+    bg.appendChild(d);
+  });
+}
+function showBox(){ boxSel=-1; hideAll(); $("scrBox").classList.remove("hidden"); renderBox(); }
+$("boxBtn").onclick=()=>showBox();
+$("boxCloseBtn").onclick=()=>{ hideAll(); $("scrReward").classList.remove("hidden"); renderRewardSide(); };
+document.querySelectorAll(".sortbtn").forEach(b=>b.onclick=()=>sortBox(b.dataset.sort));
+$("releaseBtn").onclick=()=>{
+  if(boxSel<0||!G.box[boxSel]){ toast("先在仓库里点选一只精灵"); return; }
+  const m=G.box.splice(boxSel,1)[0]; boxSel=-1;
+  toast("放生了 "+DEX[m.dex].name+"，祝它好运");
+  saveRun(); renderBox();
+};
 document.addEventListener("visibilitychange",()=>{ if(document.hidden&&G&&B&&!B.over) saveRun(); });
 window.addEventListener("pagehide",()=>{ if(G&&B&&!B.over) saveRun(); });
 showStart();
