@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>丰关地区 · 丰缘×关都融合地图</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%;overflow:hidden;background:#0b2a4a;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:#fff;touch-action:none}
+  #wrap{position:fixed;inset:0;display:flex;flex-direction:column}
+  #hud{padding:calc(env(safe-area-inset-top) + 8px) 12px 8px;background:linear-gradient(180deg,#123c63,#0e3050);display:flex;align-items:center;gap:8px;z-index:5;box-shadow:0 2px 10px rgba(0,0,0,.35)}
+  #hud h1{font-size:17px;letter-spacing:1px;white-space:nowrap}
+  #hud h1 small{display:block;font-size:10px;color:#9fd0ff;font-weight:400;letter-spacing:2px}
+  #loc{flex:1;text-align:center;font-size:13px;color:#ffe9a8;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .btn{background:#1d5c96;border:1px solid #3f8ac9;color:#fff;border-radius:10px;padding:8px 12px;font-size:13px;white-space:nowrap}
+  .btn:active{background:#2a76ba}
+  #stage{flex:1;position:relative;min-height:0}
+  canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+  #info{position:absolute;left:10px;bottom:10px;max-width:62%;background:rgba(8,30,52,.88);border:1px solid rgba(140,200,255,.5);border-radius:12px;padding:9px 11px;z-index:4;pointer-events:none}
+  #info b{font-size:15px;color:#ffe9a8}
+  #info p{font-size:12px;line-height:1.5;color:#d8ecff;margin-top:2px}
+  #pad{position:absolute;right:12px;bottom:calc(env(safe-area-inset-bottom) + 12px);width:132px;height:132px;z-index:4}
+  .pb{position:absolute;width:44px;height:44px;border-radius:12px;background:rgba(10,40,68,.75);border:1px solid rgba(150,210,255,.6);color:#fff;font-size:18px;display:flex;align-items:center;justify-content:center;user-select:none}
+  .pb:active{background:rgba(45,120,185,.9)}
+  #pu{left:44px;top:0}#pd{left:44px;bottom:0}#pl{left:0;top:44px}#pr{right:0;top:44px}
+  #tip{position:absolute;top:8px;left:50%;transform:translateX(-50%);background:rgba(8,30,52,.75);padding:5px 12px;border-radius:999px;font-size:12px;color:#cfeaff;z-index:4;pointer-events:none;white-space:nowrap}
+  body.overview #pad{display:none}
+  body.overview #info{max-width:88%}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="hud">
+    <h1>丰关地区<small>HOENN × KANTO</small></h1>
+    <div id="loc">未白镇</div>
+    <button class="btn" id="modeBtn">🗺 总览</button>
+    <button class="btn" id="homeBtn">⌂ 起点</button>
+  </div>
+  <div id="stage">
+    <canvas id="cv"></canvas>
+    <div id="tip">点地图任意陆地，主角会自动走过去</div>
+    <div id="info"><b id="infoName">未白镇</b><p id="infoDesc"></p></div>
+    <div id="pad">
+      <div class="pb" id="pu">▲</div><div class="pb" id="pl">◀</div>
+      <div class="pb" id="pr">▶</div><div class="pb" id="pd">▼</div>
+    </div>
+  </div>
+</div>
+<script>
+"use strict";
+// ===== 融合设计:西=丰缘(绿宝石) 东=关都(火红) 中=中央海峡+丰关大桥+双联盟岛 =====
+const W=112,H=72;
+const TOWNS=[
+ // 丰缘
+ {n:"未白镇",x:17,y:52,r:"丰缘",d:"丰缘的起点小镇，小田卷博士的研究所所在地。"},
+ {n:"古玫镇",x:17,y:46,r:"丰缘",d:"被花香包围的小镇，通往橙华市与紫堇市的路口。"},
+ {n:"橙华市",x:11,y:44,r:"丰缘",d:"橙华道馆（一般属性），千里的道馆。西边是橙华森林。"},
+ {n:"卡那兹市",x:10,y:34,r:"丰缘",d:"卡那兹道馆（岩石属性），得文公司总部所在地。"},
+ {n:"武斗镇",x:13,y:63,r:"丰缘",d:"海岛小镇，武斗道馆（格斗属性），近石之洞窟。"},
+ {n:"凯那市",x:25,y:54,r:"丰缘",d:"港口城市，有造船厂和华丽大赛会场，海滩很热闹。"},
+ {n:"紫堇市",x:29,y:42,r:"丰缘",d:"紫堇道馆（电属性），丰缘的交通枢纽，向东过丰关大桥去关都。"},
+ {n:"绿荫镇",x:22,y:40,r:"丰缘",d:"空气清新的小镇，华丽大赛会场所在地。"},
+ {n:"秋叶镇",x:17,y:28,r:"丰缘",d:"火山灰飘落的小镇，近流星瀑布。"},
+ {n:"釜炎镇",x:25,y:33,r:"丰缘",d:"釜炎道馆（火属性），烟囱山脚下的温泉小镇。"},
+ {n:"茵郁市",x:38,y:30,r:"丰缘",d:"茵郁道馆（飞行属性），建在树上的城市。"},
+ {n:"水静市",x:43,y:37,r:"丰缘",d:"丰缘最大的港口城市，有百货大楼和美术馆，可乘船去枯叶市。"},
+ {n:"绿岭市",x:50,y:48,r:"丰缘",d:"绿岭道馆（超能力属性），海岛上的宇宙中心。"},
+ {n:"琉璃市",x:43,y:55,r:"丰缘",d:"琉璃道馆（水属性），建在火山口湖中的城市，觉醒祠堂所在地。"},
+ {n:"暮水镇",x:34,y:63,r:"丰缘",d:"漂浮在海上的小镇，建在珊瑚礁与木筏之上。"},
+ // 中央
+ {n:"双联盟岛",x:55,y:20,r:"中央",d:"融合后新建：丰缘联盟与关都联盟共同所在的岛屿，两地冠军在此决战。"},
+ // 关都
+ {n:"真新镇",x:70,y:53,r:"关都",d:"关都的起点小镇，大木博士的研究所所在地。"},
+ {n:"常青市",x:70,y:45,r:"关都",d:"常青道馆（地面属性），北边是常青森林。"},
+ {n:"深灰市",x:70,y:34,r:"关都",d:"深灰道馆（岩石属性），科学博物馆所在地。"},
+ {n:"华蓝市",x:85,y:29,r:"关都",d:"华蓝道馆（水属性），北边是华蓝洞窟。"},
+ {n:"枯叶市",x:85,y:49,r:"关都",d:"枯叶道馆（电属性），关都的港口，可乘船去水静市。"},
+ {n:"紫苑镇",x:96,y:38,r:"关都",d:"宝可梦塔所在地，幽灵宝可梦出没的小镇。"},
+ {n:"玉虹市",x:79,y:41,r:"关都",d:"玉虹道馆（草属性），有百货大楼和游戏城。"},
+ {n:"浅红市",x:83,y:58,r:"关都",d:"浅红道馆（毒属性），狩猎地带所在地。"},
+ {n:"金黄市",x:87,y:41,r:"关都",d:"金黄道馆（超能力属性），关都最大的城市，磁浮列车站所在地。"},
+ {n:"红莲镇",x:68,y:65,r:"关都",d:"红莲道馆（火属性），火山岛上的小镇，有宝可梦研究所。"},
+ {n:"石英高原",x:64,y:27,r:"关都",d:"关都联盟的入口，胜利之路通往双联盟岛。"},
+];
+const byName={}; TOWNS.forEach(t=>byName[t.n]=t);
+// 路线: [起点, 终点, 中间路点...]
+const ROUTES=[
+ ["未白镇","古玫镇"],["古玫镇","橙华市"],["橙华市","卡那兹市",[10,39]],
+ ["古玫镇","紫堇市",[23,44]],["橙华市","绿荫镇",[16,41]],["绿荫镇","紫堇市"],
+ ["卡那兹市","秋叶镇",[13,30]],["秋叶镇","釜炎镇",[21,29]],["釜炎镇","紫堇市",[28,37]],
+ ["紫堇市","凯那市",[27,48]],["凯那市","未白镇",[21,55]],["紫堇市","茵郁市",[34,36]],
+ ["茵郁市","水静市",[41,33]],["水静市","绿岭市",[48,43]],["绿岭市","琉璃市",[47,52]],
+ ["琉璃市","暮水镇",[39,60]],["暮水镇","凯那市",[30,59]],["武斗镇","凯那市",[19,60]],
+ ["武斗镇","橙华市",[10,55]],["茵郁市","双联盟岛",[46,24]],["水静市","双联盟岛",[50,28]],
+ // 跨海融合路线
+ ["紫堇市","玉虹市",[40,42],[52,42],[60,42]],           // 丰关大桥
+ ["水静市","枯叶市",[54,52],[66,56],[78,54]],           // 跨海航线(桥面步道)
+ ["琉璃市","红莲镇",[52,61],[60,64]],                   // 南海航线
+ ["双联盟岛","石英高原",[59,23]],
+ // 关都
+ ["真新镇","常青市"],["常青市","深灰市",[70,39]],["深灰市","华蓝市",[77,31]],
+ ["华蓝市","金黄市",[86,35]],["金黄市","玉虹市"],["金黄市","紫苑镇",[92,39]],
+ ["紫苑镇","枯叶市",[92,45]],["枯叶市","金黄市"],["玉虹市","浅红市",[79,50]],
+ ["浅红市","枯叶市",[86,54]],["真新镇","红莲镇",[68,59]],["常青市","石英高原",[66,36]],
+ ["华蓝市","紫苑镇",[92,32]],["玉虹市","常青市",[74,43]],
+];
+const LAND_POLYS=[
+ [[5,38],[8,28],[16,23],[28,21],[38,24],[45,29],[47,36],[44,45],[38,53],[30,58],[19,58],[10,53],[5,46]], // 丰缘大陆
+ [[65,32],[70,25],[82,21],[95,23],[103,29],[105,39],[101,50],[93,58],[83,63],[72,61],[65,53],[63,42]], // 关都大陆
+];
+const ISLANDS=[ // cx,cy,rx,ry
+ [13,63,4.5,3],[50,48,4.5,3.2],[43,55,4.5,3.2],[34,63,4.5,2.6],
+ [68,65,4.5,3],[55,20,6.5,4],[64,27,3.5,3],[58,58,2.5,1.8],
+];
+const FORESTS=[[10,39,3],[70,39,3],[38,33,3.5],[83,54,3.5],[95,30,3],[20,49,2.5],[90,58,3],[32,26,3]];
+const MOUNTAINS=[ // 折线
+ [[23,27],[25,29],[27,31]],[[12,28],[14,31]],[[37,46],[39,49]],
+ [[75,30],[78,32]],[[90,31],[93,34]],[[63,29],[65,32]],[[100,32],[102,36]],[[44,24],[46,27]],
+];
+const DESERT=[29,36,3.5,2.5];
+
+// ===== 地形生成 =====
+// 0水 1草 2森林 3山 4道路 5城镇地 6沙滩 7桥 8沙漠
+const grid=new Uint8Array(W*H);
+const houses=new Set();
+const idx=(x,y)=>y*W+x;
+function inPoly(x,y,poly){let c=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){
+  const xi=poly[i][0],yi=poly[i][1],xj=poly[j][0],yj=poly[j][1];
+  if(((yi>y)!==(yj>y))&&(x<(xj-xi)*(y-yi)/(yj-yi)+xi))c=!c;}return c;}
+function inEllipse(x,y,e){const dx=(x-e[0])/e[2],dy=(y-e[1])/e[3];return dx*dx+dy*dy<=1;}
+function hash(x,y){let h=(x*374761393+y*668265263)^0x5bf03635;h=(h^(h>>13))*1274126177;return ((h^(h>>16))>>>0)/4294967295;}
+function distSeg(px,py,a,b){const dx=b[0]-a[0],dy=b[1]-a[1];const L=dx*dx+dy*dy||1;
+  let t=((px-a[0])*dx+(py-a[1])*dy)/L;t=Math.max(0,Math.min(1,t));
+  const cx=a[0]+t*dx,cy=a[1]+t*dy;return Math.hypot(px-cx,py-cy);}
+for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+  let land=LAND_POLYS.some(p=>inPoly(x+.5,y+.5,p))||ISLANDS.some(e=>inEllipse(x+.5,y+.5,e));
+  if(!land){grid[idx(x,y)]=0;continue;}
+  let t=1;
+  if(inEllipse(x,y,DESERT))t=8;
+  for(const f of FORESTS)if(Math.hypot(x-f[0],y-f[1])<f[2]&&hash(x,y)>.18)t=2;
+  for(const line of MOUNTAINS)for(let i=0;i<line.length-1;i++)
+    if(distSeg(x,y,line[i],line[i+1])<1.5)t=3;
+  grid[idx(x,y)]=t;
+}
+// 沙滩:与水相邻的陆地
+for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+  if(grid[idx(x,y)]!==1)continue;
+  const near=[[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dy])=>{
+    const nx=x+dx,ny=y+dy;return nx<0||ny<0||nx>=W||ny>=H||grid[idx(nx,ny)]===0;});
+  if(near)grid[idx(x,y)]=6;
+}
+function drawRoute(pts){
+  const plot=(x,y)=>{if(x<0||y<0||x>=W||y>=H)return;
+    grid[idx(x,y)]=(grid[idx(x,y)]===0)?7:4;}; // 水上=桥,陆地=道路
+  for(let i=0;i<pts.length-1;i++){
+    let [x0,y0]=pts[i];const [x1,y1]=pts[i+1];
+    const steps=Math.max(Math.abs(x1-x0),Math.abs(y1-y0))*2;
+    let px=x0,py=y0;plot(px,py);
+    for(let s=1;s<=steps;s++){
+      const x=Math.round(x0+(x1-x0)*s/steps),y=Math.round(y0+(y1-y0)*s/steps);
+      if(x!==px&&y!==py)plot(x,py); // 补直角格,保证桥面四向连通不断
+      plot(x,y);px=x;py=y;
+    }
+  }
+}
+ROUTES.forEach(r=>{
+  const pts=[[byName[r[0]].x,byName[r[0]].y],...r.slice(2),[byName[r[1]].x,byName[r[1]].y]];
+  drawRoute(pts);
+});
+// 城镇地面与房屋
+TOWNS.forEach(t=>{
+  for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){
+    const x=t.x+dx,y=t.y+dy;
+    if(x<0||y<0||x>=W||y>=H)continue;
+    if(Math.abs(dx)===2&&Math.abs(dy)===2)continue;
+    if(grid[idx(x,y)]!==0)grid[idx(x,y)]=5;
+  }
+  [[-2,-1],[2,-1],[-2,1],[2,1],[0,-2]].forEach(([dx,dy],i)=>{
+    if(hash(t.x+i,t.y)>.25)houses.add(idx(t.x+dx,t.y+dy));
+  });
+});
+function walkable(x,y){
+  if(x<0||y<0||x>=W||y>=H)return false;
+  const t=grid[idx(x,y)];
+  return t!==0&&t!==3&&!houses.has(idx(x,y));
+}
+function findPath(sx,sy,tx,ty){
+  if(!walkable(tx,ty)){
+    // 目标不可走时找最近可走格
+    let best=null,bd=1e9;
+    for(let y=Math.max(0,ty-4);y<=Math.min(H-1,ty+4);y++)
+    for(let x=Math.max(0,tx-4);x<=Math.min(W-1,tx+4);x++)
+      if(walkable(x,y)){const d=Math.hypot(x-tx,y-ty);if(d<bd){bd=d;best=[x,y];}}
+    if(!best)return null;[tx,ty]=best;
+  }
+  const prev=new Int32Array(W*H).fill(-2);prev[idx(sx,sy)]=-1;
+  const q=[[sx,sy]];
+  while(q.length){
+    const [x,y]=q.shift();
+    if(x===tx&&y===ty)break;
+    for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
+      const nx=x+dx,ny=y+dy;
+      if(nx<0||ny<0||nx>=W||ny>=H||prev[idx(nx,ny)]!==-2||!walkable(nx,ny))continue;
+      prev[idx(nx,ny)]=idx(x,y);q.push([nx,ny]);
+    }
+  }
+  if(prev[idx(tx,ty)]===-2)return null;
+  const path=[];let cur=idx(tx,ty);
+  while(cur!==-1){path.push([cur%W,Math.floor(cur/W)]);cur=prev[cur];}
+  return path.reverse();
+}
+
+// ===== 画面 =====
+const cv=document.getElementById("cv"),ctx=cv.getContext("2d");
+const stage=document.getElementById("stage");
+let overview=false,path=[],stepTimer=0,face=1,frame=0;
+const player={x:byName["未白镇"].x,y:byName["未白镇"].y,px:0,py:0};
+player.px=player.x;player.py=player.y;
+let camX=player.x,camY=player.y;
+function resize(){
+  const r=stage.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,2);
+  cv.width=r.width*dpr;cv.height=r.height*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);
+}
+addEventListener("resize",resize);resize();
+const COLORS={0:"#2e7fc2",1:"#7ec850",2:"#5da843",3:"#9a8f7a",4:"#e8d29a",5:"#cfd8c2",6:"#f2e2a4",7:"#b07a45",8:"#ecd28a"};
+function drawTile(x,y,sx,sy,s){
+  const t=grid[idx(x,y)],h=hash(x,y);
+  ctx.fillStyle=COLORS[t];ctx.fillRect(sx,sy,s+1,s+1);
+  if(t===0){ctx.fillStyle=h>.5?"rgba(255,255,255,.20)":"rgba(10,60,110,.18)";
+    ctx.fillRect(sx+s*(.15+h*.5),sy+s*(.3+h*.4),s*.35,Math.max(1.5,s*.06));}
+  else if(t===1||t===2){ctx.fillStyle="rgba(30,110,40,.35)";
+    ctx.fillRect(sx+s*h*.8,sy+s*((h*7)%1)*.8,2,3);ctx.fillRect(sx+s*((h*13)%1)*.8,sy+s*((h*3)%1)*.8,2,3);
+    if(t===2){ // 树
+      ctx.fillStyle="#6b4a2b";ctx.fillRect(sx+s*.45,sy+s*.62,s*.1,s*.3);
+      ctx.fillStyle="#2e7d32";ctx.beginPath();ctx.arc(sx+s*.5,sy+s*.42,s*.34,0,7);ctx.fill();
+      ctx.fillStyle="#43a047";ctx.beginPath();ctx.arc(sx+s*.38,sy+s*.34,s*.2,0,7);ctx.fill();
+    }}
+  else if(t===3){ctx.fillStyle="#7d7260";ctx.beginPath();
+    ctx.moveTo(sx+s*.05,sy+s*.95);ctx.lineTo(sx+s*.5,sy+s*.12);ctx.lineTo(sx+s*.95,sy+s*.95);ctx.fill();
+    ctx.fillStyle="#fff";ctx.beginPath();
+    ctx.moveTo(sx+s*.38,sy+s*.34);ctx.lineTo(sx+s*.5,sy+s*.12);ctx.lineTo(sx+s*.62,sy+s*.34);
+    ctx.lineTo(sx+s*.55,sy+s*.28);ctx.lineTo(sx+s*.45,sy+s*.36);ctx.fill();}
+  else if(t===4){ctx.fillStyle="rgba(160,120,60,.4)";ctx.fillRect(sx+s*h*.7,sy+s*((h*5)%1)*.8,3,2);}
+  else if(t===7){ctx.fillStyle="#8a5a30";
+    ctx.fillRect(sx,sy+s*.08,s,Math.max(2,s*.1));ctx.fillRect(sx,sy+s*.82,s,Math.max(2,s*.1));
+    ctx.fillStyle="rgba(0,0,0,.18)";ctx.fillRect(sx+s*.48,sy,2,s);}
+  if(houses.has(idx(x,y))){
+    const big=s>18;
+    ctx.fillStyle="#f5efe0";ctx.fillRect(sx+s*.12,sy+s*.42,s*.76,s*.52);
+    ctx.fillStyle=h>.5?"#c94f4f":"#4f7ec9";ctx.beginPath();
+    ctx.moveTo(sx+s*.04,sy+s*.46);ctx.lineTo(sx+s*.5,sy+s*.1);ctx.lineTo(sx+s*.96,sy+s*.46);ctx.fill();
+    if(big){ctx.fillStyle="#5a4632";ctx.fillRect(sx+s*.42,sy+s*.66,s*.16,s*.28);
+      ctx.fillStyle="#bfe3ff";ctx.fillRect(sx+s*.2,sy+s*.55,s*.14,s*.14);ctx.fillRect(sx+s*.66,sy+s*.55,s*.14,s*.14);}
+  }
+}
+function nearestTown(x,y){let best=null,bd=1e9;
+  for(const t of TOWNS){const d=Math.hypot(x-t.x,y-t.y);if(d<bd){bd=d;best=t;}}
+  return {t:best,d:bd};}
+let lastLoc="";
+function updateInfo(){
+  const {t,d}=nearestTown(player.x,player.y);
+  const region=player.x<48?"丰缘":(player.x>62?"关都":"中央海峡");
+  const loc=d<=3?t.n:(region+" · 野外");
+  if(loc===lastLoc)return;lastLoc=loc;
+  document.getElementById("loc").textContent=loc;
+  document.getElementById("infoName").textContent=d<=3?t.n+"（"+t.r+"）":region;
+  document.getElementById("infoDesc").textContent=d<=3?t.d:
+    (region==="中央海峡"?"丰缘与关都之间的海峡。丰关大桥在中部，北边是双联盟岛，南边有跨海航线。":
+     "沿着土路走就能到达城镇。点任意陆地自动寻路，或用右下方向键移动。");
+}
+function draw(){
+  const r=stage.getBoundingClientRect(),vw=r.width,vh=r.height;
+  // 平滑移动
+  player.px+=(player.x-player.px)*.22;player.py+=(player.y-player.py)*.22;
+  camX+=(player.px-camX)*.12;camY+=(player.py-camY)*.12;
+  let s,ox,oy;
+  if(overview){s=Math.min(vw/W,vh/H);ox=(vw-W*s)/2;oy=(vh-H*s)/2;}
+  else{s=Math.max(26,Math.min(40,vw/13));ox=vw/2-(camX+.5)*s;oy=vh/2-(camY+.5)*s;}
+  ctx.fillStyle="#2e7fc2";ctx.fillRect(0,0,vw,vh);
+  const x0=Math.max(0,Math.floor(-ox/s)),x1=Math.min(W-1,Math.ceil((vw-ox)/s));
+  const y0=Math.max(0,Math.floor(-oy/s)),y1=Math.min(H-1,Math.ceil((vh-oy)/s));
+  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)drawTile(x,y,ox+x*s,oy+y*s,s);
+  // 地区大字
+  if(overview){
+    ctx.textAlign="center";
+    ctx.font="bold "+Math.max(20,s*4.2)+"px sans-serif";
+    ctx.lineWidth=5;ctx.strokeStyle="rgba(10,50,30,.55)";ctx.fillStyle="rgba(255,255,255,.92)";
+    ctx.strokeText("丰 缘",ox+25*s,oy+17*s);ctx.fillText("丰 缘",ox+25*s,oy+17*s);
+    ctx.strokeText("关 都",ox+85*s,oy+17*s);ctx.fillText("关 都",ox+85*s,oy+17*s);
+    ctx.font="bold "+Math.max(11,s*1.9)+"px sans-serif";
+    ctx.strokeStyle="rgba(8,40,80,.6)";ctx.fillStyle="#dff2ff";
+    ctx.strokeText("中央海峡 · 丰关大桥",ox+55*s,oy+38*s);ctx.fillText("中央海峡 · 丰关大桥",ox+55*s,oy+38*s);
+  }
+  // 城镇标记与名字
+  ctx.textAlign="center";
+  for(const t of TOWNS){
+    const sx=ox+(t.x+.5)*s,sy=oy+(t.y+.5)*s;
+    if(sx<-60||sy<-40||sx>vw+60||sy>vh+40)continue;
+    ctx.fillStyle="#e53935";ctx.strokeStyle="#fff";ctx.lineWidth=2;
+    ctx.beginPath();ctx.arc(sx,sy,overview?Math.max(3,s*.42):6,0,7);ctx.fill();ctx.stroke();
+    const show=overview||Math.hypot(player.x-t.x,player.y-t.y)<11;
+    if(show){
+      const fs=overview?Math.max(9,s*1.55):13;
+      ctx.font="bold "+fs+"px sans-serif";
+      ctx.lineWidth=3.5;ctx.strokeStyle="rgba(20,50,25,.85)";ctx.fillStyle="#fff";
+      ctx.strokeText(t.n,sx,sy-(overview?s*.7:12));ctx.fillText(t.n,sx,sy-(overview?s*.7:12));
+    }
+  }
+  // 路径点
+  if(path.length&&!overview){ctx.fillStyle="rgba(255,235,150,.85)";
+    for(let i=1;i<path.length;i+=2){const [x,y]=path[i];
+      ctx.beginPath();ctx.arc(ox+(x+.5)*s,oy+(y+.5)*s,3,0,7);ctx.fill();}}
+  // 主角
+  const px=ox+(player.px+.5)*s,py=oy+(player.py+.5)*s,u=s/34;
+  const bob=path.length?Math.abs(Math.sin(frame*.35))*3*u:0;
+  ctx.fillStyle="rgba(0,0,0,.25)";ctx.beginPath();ctx.ellipse(px,py+13*u,9*u,3.5*u,0,0,7);ctx.fill();
+  ctx.fillStyle="#37474f";ctx.fillRect(px-6*u,py+2*u-bob,5*u,11*u);ctx.fillRect(px+1*u,py+2*u-bob,5*u,11*u); // 腿
+  ctx.fillStyle="#e53935";ctx.fillRect(px-8*u,py-9*u-bob,16*u,12*u); // 上衣
+  ctx.fillStyle="#ffcc9e";ctx.beginPath();ctx.arc(px,py-14*u-bob,7.5*u,0,7);ctx.fill(); // 头
+  ctx.fillStyle="#d32f2f";ctx.beginPath();ctx.arc(px,py-16*u-bob,8*u,Math.PI,0);ctx.fill(); // 帽
+  ctx.fillRect(px+(face>0?2:-12)*u,py-17*u-bob,10*u,3*u);
+  ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(px,py-19*u-bob,3*u,0,7);ctx.fill();
+  frame++;
+  requestAnimationFrame(draw);
+}
+requestAnimationFrame(draw);updateInfo();
+// 移动逻辑
+setInterval(()=>{
+  if(!path.length)return;
+  const [nx,ny]=path[0];
+  if(nx!==player.x)face=nx>player.x?1:-1;
+  player.x=nx;player.y=ny;path.shift();updateInfo();
+},130);
+function goTo(tx,ty){
+  const p=findPath(player.x,player.y,tx,ty);
+  if(p&&p.length>1){path=p.slice(1);
+    document.getElementById("tip").textContent="前往 "+(nearestTown(tx,ty).d<=3?nearestTown(tx,ty).t.n:"目的地")+" · 共 "+path.length+" 步";}
+  else document.getElementById("tip").textContent="那里走不过去（海水或高山）";
+}
+cv.addEventListener("pointerdown",e=>{
+  const r=stage.getBoundingClientRect(),vw=r.width,vh=r.height;
+  let s,ox,oy;
+  if(overview){s=Math.min(vw/W,vh/H);ox=(vw-W*s)/2;oy=(vh-H*s)/2;}
+  else{s=Math.max(26,Math.min(40,vw/13));ox=vw/2-(camX+.5)*s;oy=vh/2-(camY+.5)*s;}
+  const tx=Math.floor((e.clientX-r.left-ox)/s),ty=Math.floor((e.clientY-r.top-oy)/s);
+  if(overview){ // 总览点城镇:切回行走并出发
+    const {t,d}=nearestTown(tx,ty);
+    setOverview(false);goTo(d<=4?t.x:tx,d<=4?t.y:ty);
+  }else goTo(tx,ty);
+});
+function setOverview(v){
+  overview=v;document.body.classList.toggle("overview",v);
+  document.getElementById("modeBtn").textContent=v?"🚶 行走":"🗺 总览";
+  document.getElementById("tip").textContent=v?"丰缘在西 · 关都在东 · 点城镇出发":"点地图任意陆地，主角会自动走过去";
+}
+document.getElementById("modeBtn").onclick=()=>setOverview(!overview);
+document.getElementById("homeBtn").onclick=()=>{setOverview(false);
+  const t=byName["未白镇"];goTo(t.x,t.y);};
+// 方向键
+const DIRS={pu:[0,-1],pd:[0,1],pl:[-1,0],pr:[1,0]};
+for(const id in DIRS){
+  const el=document.getElementById(id);let timer=null;
+  const step=()=>{path=[];const [dx,dy]=DIRS[id];
+    if(dx)face=dx;
+    if(walkable(player.x+dx,player.y+dy)){player.x+=dx;player.y+=dy;updateInfo();}};
+  el.addEventListener("pointerdown",e=>{e.preventDefault();step();timer=setInterval(step,170);});
+  ["pointerup","pointerleave","pointercancel"].forEach(ev=>el.addEventListener(ev,()=>clearInterval(timer)));
+}
+addEventListener("keydown",e=>{
+  const m={ArrowUp:"pu",ArrowDown:"pd",ArrowLeft:"pl",ArrowRight:"pr"}[e.key];
+  if(m)document.getElementById(m).dispatchEvent(new PointerEvent("pointerdown"));
+});
+</script>
+</body>
+</html>
