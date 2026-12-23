@@ -141,6 +141,11 @@ body:has(#scrReward:not(.hidden)) .foot{display:none}
 
 /* 精灵仓库 */
 #scrBox{justify-content:flex-start;overflow-y:auto;padding:14px 12px 84px}
+#scrSkill{justify-content:flex-start;overflow-y:auto;padding:16px 12px}
+#scrSkill .card{width:96px;padding:6px 4px;border-radius:13px}
+#scrSkill .card img{width:46px;height:46px}
+#scrSkill .nm{font-size:13px}
+#scrSkill .tp{font-size:11px}
 #scrBox .card{width:96px;padding:6px 4px;border-radius:13px}
 #scrBox .card img{width:46px;height:46px}
 #scrBox .nm{font-size:13px}
@@ -188,7 +193,8 @@ body:has(#scrReward:not(.hidden)) .foot{display:none}
     · 右下 4 个按钮 = 技能（电脑 1-4），冲刺可穿招<br>
     · 野生宝可梦血量低于一半时，点「收服」扔球，成功加入队伍（最多 6 只）<br>
     · 点左上队伍头像可换上场宝可梦<br>
-    · 每层胜利后三选一奖励 + 商店补给；每 10 层换生态区并出现 Boss<br>
+    · 每层胜利后三选一奖励 + 商店补给，技能学习机可换技能搭配；每 10 层换生态区并出现 Boss<br>
+    · 队伍最高等级每满 100 级难度升一档：普通→困难→地狱→噩梦…，奖励同步提高<br>
     · 升级解锁更多技能，全部宝可梦按等级进化（亲密度/进化石/交换等条件进化也改成等级）；注意属性克制！
   </p>
 </div>
@@ -225,6 +231,15 @@ body:has(#scrReward:not(.hidden)) .foot{display:none}
   <div class="big" style="font-size:16px;margin:10px 0 5px">📦 仓库 <span id="boxCount"></span></div>
   <div class="grid" id="boxGrid" style="gap:7px;max-width:900px"></div>
   <button class="btn" id="boxCloseBtn">返回备战</button>
+</div>
+
+<div id="scrSkill" class="screen hidden">
+  <div class="big" style="font-size:24px">💿 技能学习机</div>
+  <p class="sub" id="skillHint" style="margin-bottom:8px">选择要学新技能的精灵</p>
+  <div class="grid" id="skillTeamGrid" style="gap:7px"></div>
+  <div class="grid" id="skillCandGrid" style="gap:8px;margin-top:10px"></div>
+  <div class="grid" id="skillSlotGrid" style="gap:8px;margin-top:10px"></div>
+  <button class="btn ghost" id="skillCancelBtn" style="margin-top:14px">取消</button>
 </div>
 
 <div id="scrOver" class="screen hidden">
@@ -374,7 +389,17 @@ function pickEnemy(boss){
   for(let i=0;i<pool.length;i++){ r-=w[i]; if(r<=0) return pool[i]; }
   return pool[pool.length-1];
 }
-function enemyLevel(boss){ return Math.max(3, Math.round(2+G.floor*1.12+rnd(-1,2)+(boss?2:0))); }
+const DIFF_NAMES=["普通","困难","地狱","噩梦","深渊","炼狱","灭世"];
+function diffTier(){ if(!G||!G.team.length) return 0;
+  return Math.min(6,Math.floor(Math.max(...G.team.map(m=>m.level))/100)); }
+function diffName(){ return DIFF_NAMES[diffTier()]; }
+function enemyLevel(boss){
+  const tier=diffTier();
+  const base=2+G.floor*1.12+rnd(-1,2)+(boss?2:0);
+  const avg=G.team.reduce((a,m)=>a+m.level,0)/G.team.length;
+  const target=avg*(0.9+tier*0.07)+(boss?3:0);
+  return Math.max(3,Math.round(Math.max(base,target)));
+}
 function makeEntity(mon,x,y,side,scale){
   return {mon,x,y,vx:0,vy:0,side,scale:scale||2.3,dirx:side==="p"?1:-1,diry:0,
     anim:"Idle",animT:rnd(0,1),actT:0,hurtT:0,flash:0,status:null,statusT:0,dotT:0,
@@ -390,7 +415,7 @@ function startFloor(){
   for(let i=0;i<n;i++){
     const sp=pickEnemy(boss);
     const em=makeMon(sp.dex,enemyLevel(boss)-(n===2&&i===1?2:0),Math.random()<1/256);
-    em.maxHp=Math.round(em.maxHp*(boss?2.0:1.55)); em.hp=em.maxHp; if(boss) em.dmgScale=0.58;
+    em.maxHp=Math.round(em.maxHp*(boss?2.0:1.55)*(1+diffTier()*0.4)); em.hp=em.maxHp; em.dmgScale=(boss?0.58:1)*(1+diffTier()*0.22);
     const e=makeEntity(em,W*0.74,H*(n===1?0.5:0.34+i*0.3),"e",boss?3.4:2.4);
     e.isBoss=boss; e.minionStage=0;
     B.enemies.push(e);
@@ -407,7 +432,7 @@ function startFloor(){
 function banner(txt){ const b=$("banner"); b.textContent=txt; b.style.opacity=1; setTimeout(()=>b.style.opacity=0,1700); }
 let toastTimer=null;
 function toast(txt){ const t=$("toast"); t.textContent=txt; t.style.opacity=1; clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.style.opacity=0,1900); }
-function hideAll(){ document.querySelector(".foot").style.display=""; ["scrStart","scrPick","scrReward","scrOver","scrPause","scrBox"].forEach(id=>$(id).classList.add("hidden")); $("hud").classList.add("hidden"); }
+function hideAll(){ document.querySelector(".foot").style.display=""; ["scrStart","scrPick","scrReward","scrOver","scrPause","scrBox","scrSkill"].forEach(id=>$(id).classList.add("hidden")); $("hud").classList.add("hidden"); }
 
 function dmgCalc(attMon,defMon,move){
   const sp=DEX[attMon.dex];
@@ -437,7 +462,7 @@ function faint(ent){
   ent.dead=true; ent.anim="Faint"; ent.animT=0; burst(ent.x,ent.y-24,"#ffffff",26); beep(160,0.4,"sawtooth",0.06);
   if(ent.side==="e"){
     G.kills++;
-    const xp=Math.round(DEX[ent.mon.dex].bst/6+ent.mon.level*4.5);
+    const xp=Math.round((DEX[ent.mon.dex].bst/6+ent.mon.level*4.5)*(1+diffTier()*0.4));
     gainXp(G.team[G.cur],xp);
     G.team.forEach(m=>{ if(m!==G.team[G.cur]&&m.hp>0) gainXp(m,Math.round(xp*0.35)); });
     if(B.enemies.every(e=>e.dead)&&!B.over){ B.over=true; setTimeout(()=>winFloor(false),900); }
@@ -467,7 +492,7 @@ function tryEvolve(m){
     const opts=(EVOMAP[m.dex]||[]).filter(o=>m.level>=o[1]&&DEX[o[0]]);
     if(!opts.length) return;
     const target=opts[Math.floor(Math.random()*opts.length)][0];
-    const old=DEX[m.dex].name; m.dex=target; m.moves=makeMoves(DEX[m.dex]);
+    const old=DEX[m.dex].name; m.dex=target;
     const ratio=m.hp/m.maxHp; m.maxHp=calcMaxHp(m); m.hp=Math.max(1,Math.round(m.maxHp*ratio));
     if(G) G.caught.add(m.dex);
     banner("✨ "+old+" 进化成了 "+DEX[m.dex].name+"！"); beep(1046,0.4,"triangle",0.09);
@@ -787,7 +812,7 @@ requestAnimationFrame(loop);
 function typeChips(sp){ return sp.types.map(t=>'<span class="tchip" style="background:'+TCOLOR[t]+'">'+TYPES[t]+'</span>').join(""); }
 function refreshHud(){
   if(!G) return;
-  $("floorInfo").textContent="第 "+G.floor+" 层 · "+biome().name+(isBossFloor(G.floor)?" · BOSS":"");
+  $("floorInfo").textContent="第 "+G.floor+" 层 · "+biome().name+" · "+diffName()+(isBossFloor(G.floor)?" · BOSS":"");
   $("moneyInfo").textContent="💰"+G.money+"  🔴"+G.balls.poke+" 🔵"+G.balls.great+" 🟡"+G.balls.ultra+"  🧪"+G.potions+" 💎"+G.revives;
   const tb=$("teamBar"); tb.innerHTML="";
   G.team.forEach((m,i)=>{
@@ -856,6 +881,7 @@ const REWARDS=[
  {ic:"💰",name:"金币袋",desc:"获得 220 金币",fn:()=>G.money+=220},
  {ic:"⭐",name:"经验糖果",desc:"全队获得大量经验",fn:()=>G.team.forEach(m=>gainXp(m,60+G.floor*8))},
  {ic:"🧪",name:"伤药礼包",desc:"伤药+2 复活碎片+1",fn:()=>{G.potions+=2;G.revives+=1;}},
+ {ic:"💿",name:"技能学习机",desc:"给一只精灵换一个新技能，自由搭配",fn:()=>showSkillPick()},
  {ic:"🛡️",name:"生命强化",desc:"全队 HP 上限 +12% 并回复",fn:()=>G.team.forEach(m=>{m.maxHp=Math.round(m.maxHp*1.12);m.hp=Math.min(m.maxHp,m.hp+m.maxHp*0.2);})}];
 const SHOP=[
  {name:"🔴 精灵球",price:60,fn:()=>G.balls.poke++},
@@ -863,7 +889,8 @@ const SHOP=[
  {name:"🟡 高级球",price:260,fn:()=>G.balls.ultra++},
  {name:"🧪 伤药",price:90,fn:()=>G.potions++},
  {name:"💎 复活碎片",price:300,fn:()=>G.revives++},
- {name:"🍬 经验糖果",price:150,fn:()=>G.team.forEach(m=>gainXp(m,50+G.floor*6))}];
+ {name:"🍬 经验糖果",price:150,fn:()=>G.team.forEach(m=>gainXp(m,50+G.floor*6))},
+ {name:"💿 技能学习机",price:350,fn:()=>showSkillPick()}];
 let rewardTaken=false;
 function prefetchNext(){
   const target=clamp(300+(G.floor+1)*9,300,640);
@@ -873,7 +900,7 @@ function prefetchNext(){
 }
 function winFloor(caught){ prefetchNext(); startMusic("menu"); evolveCheckAll();
   const boss=isBossFloor(G.floor);
-  const earn=Math.round((boss?320:90)+G.floor*7+rnd(0,40));
+  const earn=Math.round(((boss?320:90)+G.floor*7+rnd(0,40))*(1+diffTier()*0.5));
   G.money+=earn;
   G.team.forEach(m=>{ if(m.hp>0) m.hp=Math.min(m.maxHp,m.hp+m.maxHp*0.3); });
   saveRun();
@@ -945,16 +972,16 @@ $("homeBtn").onclick=()=>showStart();
 function saveRun(){
   try{ localStorage.setItem("pokeEndlessRun",JSON.stringify({
     floor:G.floor,money:G.money,balls:G.balls,potions:G.potions,revives:G.revives,
-    team:G.team.map(m=>({dex:m.dex,level:m.level,xp:m.xp,hp:m.hp,maxHp:m.maxHp,shiny:m.shiny})),
-    box:(G.box||[]).map(m=>({dex:m.dex,level:m.level,xp:m.xp,hp:m.hp,maxHp:m.maxHp,shiny:m.shiny})),
+    team:G.team.map(m=>({dex:m.dex,level:m.level,xp:m.xp,hp:m.hp,maxHp:m.maxHp,shiny:m.shiny,moves:m.moves})),
+    box:(G.box||[]).map(m=>({dex:m.dex,level:m.level,xp:m.xp,hp:m.hp,maxHp:m.maxHp,shiny:m.shiny,moves:m.moves})),
     cur:G.cur,caught:[...G.caught],kills:G.kills,catches:G.catches,atkBonus:G.atkBonus,spdBonus:G.spdBonus})); }catch(e){}
 }
 function loadRun(){
   try{ const s=JSON.parse(localStorage.getItem("pokeEndlessRun")); if(!s||!s.team||!s.team.length) return false;
     G={floor:s.floor,money:s.money,balls:s.balls,potions:s.potions,revives:s.revives,cur:s.cur||0,
        caught:new Set(s.caught||[]),kills:s.kills||0,catches:s.catches||0,atkBonus:s.atkBonus||0,spdBonus:s.spdBonus||0,over:false,
-       team:s.team.map(t=>{ const m=makeMon(t.dex,t.level,t.shiny); m.xp=t.xp||0; m.maxHp=t.maxHp||m.maxHp; m.hp=clamp(t.hp,0,m.maxHp); return m; }),
-       box:(s.box||[]).filter(t=>DEX[t.dex]).map(t=>{ const m=makeMon(t.dex,t.level,t.shiny); m.xp=t.xp||0; m.maxHp=t.maxHp||m.maxHp; m.hp=clamp(t.hp,0,m.maxHp); return m; })};
+       team:s.team.map(t=>{ const m=makeMon(t.dex,t.level,t.shiny); m.xp=t.xp||0; m.maxHp=t.maxHp||m.maxHp; m.hp=clamp(t.hp,0,m.maxHp); if(Array.isArray(t.moves)&&t.moves.length===4) m.moves=t.moves; return m; }),
+       box:(s.box||[]).filter(t=>DEX[t.dex]).map(t=>{ const m=makeMon(t.dex,t.level,t.shiny); m.xp=t.xp||0; m.maxHp=t.maxHp||m.maxHp; m.hp=clamp(t.hp,0,m.maxHp); if(Array.isArray(t.moves)&&t.moves.length===4) m.moves=t.moves; return m; })};
     if(G.team.every(m=>m.hp<=0)) return false;
     if(G.team[G.cur].hp<=0) G.cur=G.team.findIndex(m=>m.hp>0);
     evolveCheckAll();
@@ -1308,6 +1335,67 @@ $("releaseBtn").onclick=()=>{
   toast("放生了 "+DEX[m.dex].name+"，祝它好运");
   saveRun(); renderBox();
 };
+// ---------- 技能学习机 ----------
+let skillMon=null, skillCand=null;
+const SKILL_TEMPLATES=[
+ {kind:"proj",power:11,cd:0.38,tag:"速射"},{kind:"proj",power:14,cd:0.55,tag:""},
+ {kind:"proj",power:19,cd:0.9,tag:"重炮"},{kind:"spread",power:8,cd:1.25,tag:""},
+ {kind:"spread",power:11,cd:1.9,tag:"爆发"},{kind:"nova",power:16,cd:2.4,tag:""},
+ {kind:"nova",power:25,cd:4.2,tag:"终极"},{kind:"meteor",power:37,cd:5.5,tag:""},
+ {kind:"dash",power:29,cd:4.0,tag:""}];
+const KIND_NAME={proj:"弹道",spread:"散射",nova:"新星",meteor:"陨石",dash:"突进"};
+function genSkillCandidates(m){
+  const sp=DEX[m.dex], types=[...sp.types];
+  const allTypes=Object.keys(MOVE_NAMES);
+  while(types.length<5){ const t=choice(allTypes); if(!types.includes(t)) types.push(t); }
+  const out=[], used=new Set();
+  while(out.length<3){
+    const type=choice(types), tpl=choice(SKILL_TEMPLATES);
+    const key=type+tpl.kind+tpl.power; if(used.has(key)) continue; used.add(key);
+    const idx=tpl.kind==="proj"?0:tpl.kind==="spread"?1:tpl.kind==="nova"?2:3;
+    out.push({name:MOVE_NAMES[type][idx]+(tpl.tag?"·"+tpl.tag:""),type,kind:tpl.kind,power:tpl.power,cd:tpl.cd});
+  }
+  return out;
+}
+function skillCard(mv,onclick){
+  const d=document.createElement("div"); d.className="card reward";
+  d.innerHTML='<b>'+mv.name+'</b><small>'+typeChips({types:[mv.type]})+" "+KIND_NAME[mv.kind]+
+    " · 威力 "+mv.power+" · 冷却 "+mv.cd+"s</small>";
+  d.onclick=onclick; return d;
+}
+function showSkillPick(){
+  skillMon=null; skillCand=null;
+  hideAll(); $("scrSkill").classList.remove("hidden");
+  $("skillHint").textContent="选择要学新技能的精灵";
+  $("skillCandGrid").innerHTML=""; $("skillSlotGrid").innerHTML="";
+  const tg=$("skillTeamGrid"); tg.innerHTML="";
+  G.team.forEach(m=>{
+    const d=monCard(m,false);
+    d.onclick=()=>{
+      skillMon=m;
+      $("skillHint").textContent=DEX[m.dex].name+" 可以学哪个新技能？";
+      const cg=$("skillCandGrid"); cg.innerHTML=""; $("skillSlotGrid").innerHTML="";
+      genSkillCandidates(m).forEach(mv=>{
+        cg.appendChild(skillCard(mv,()=>{
+          skillCand=mv;
+          $("skillHint").textContent="用「"+mv.name+"」替换 "+DEX[m.dex].name+" 的哪个技能？";
+          const sg=$("skillSlotGrid"); sg.innerHTML="";
+          m.moves.forEach((old,i)=>{
+            sg.appendChild(skillCard(old,()=>{
+              m.moves[i]=skillCand; m.cds[i]=0;
+              toast(DEX[m.dex].name+" 学会了「"+skillCand.name+"」！");
+              beep(1046,0.3,"triangle",0.08);
+              saveRun(); backToReward();
+            }));
+          });
+        }));
+      });
+    };
+    tg.appendChild(d);
+  });
+}
+function backToReward(){ hideAll(); $("scrReward").classList.remove("hidden"); renderRewardSide(); }
+$("skillCancelBtn").onclick=()=>backToReward();
 document.addEventListener("visibilitychange",()=>{ if(document.hidden&&G&&B&&!B.over) saveRun(); });
 window.addEventListener("pagehide",()=>{ if(G&&B&&!B.over) saveRun(); });
 showStart();
