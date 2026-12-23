@@ -156,6 +156,19 @@ body:has(#scrReward:not(.hidden)) .foot{display:none}
 #boxCloseBtn:active{transform:translateX(-50%) translateY(3px)}
 #boxBtn{position:fixed;bottom:calc(env(safe-area-inset-bottom) + 10px);left:12px;z-index:22;padding:11px 18px;margin:0;font-size:15px}
 #boxBtn:active{transform:translateY(3px)}
+#ballPick{position:absolute;right:calc(env(safe-area-inset-right) + 84px);bottom:calc(env(safe-area-inset-bottom) + 150px);
+ background:rgba(10,14,40,.92);border:1.5px solid rgba(255,255,255,.35);border-radius:16px;padding:10px;pointer-events:auto;z-index:15}
+#ballPick .bpTitle{font-weight:800;font-size:13px;text-align:center;margin-bottom:7px}
+#ballPickRow{display:flex;gap:7px}
+.bpItem{width:58px;padding:7px 2px;border-radius:12px;background:rgba(255,255,255,.09);
+ border:2px solid rgba(255,255,255,.2);text-align:center;cursor:pointer;font-size:11px;font-weight:700}
+.bpItem.sel{border-color:#ffd94d;background:rgba(255,217,77,.18)}
+.bpItem .dot{width:26px;height:26px;border-radius:50%;margin:0 auto 3px;border:2px solid #22242e;position:relative;overflow:hidden}
+.bpItem .dot i{position:absolute;left:0;right:0;top:50%;height:3px;background:#22242e;margin-top:-1.5px}
+.bpItem .dot b{position:absolute;left:50%;top:50%;width:9px;height:9px;border-radius:50%;
+ background:#fff;border:2px solid #22242e;transform:translate(-50%,-50%)}
+#cv{touch-action:none}
+#hud button{touch-action:none}
 </style>
 </head>
 <body>
@@ -173,6 +186,10 @@ body:has(#scrReward:not(.hidden)) .foot{display:none}
   <div id="banner"></div>
   <div id="toast"></div>
   <div id="playerHp" class="panel"><div id="playerName" style="font-weight:800"></div><div class="bar"><i id="phpFill" style="width:100%"></i></div><div class="xp"><i id="pxpFill" style="width:0%"></i></div><div id="phpText" style="font-size:12px;margin-top:3px"></div></div>
+  <div id="ballPick" class="hidden">
+  <div class="bpTitle">选择精灵球</div>
+  <div id="ballPickRow"></div>
+</div>
   <div id="sideBtns">
     <button class="sbtn" id="ballBtn"><img src="../assets/objects/pokeball@2x.png" style="width:30px;height:30px;image-rendering:pixelated"><br>收服</button>
     <button class="sbtn" id="dashBtn">💨<br>冲刺</button>
@@ -327,7 +344,7 @@ const STARTERS=[1,4,7,152,155,158,252,255,258,25,133,447];
 // ---------- 状态 ----------
 let G=null;
 function newRun(starterDex){
-  G={floor:1,money:120,balls:{poke:5,great:2,ultra:0},potions:2,revives:1,
+  G={floor:1,money:120,balls:{poke:5,great:2,ultra:0,master:0},ballSel:"poke",candies:0,potions:2,revives:1,
      team:[makeMon(starterDex,6)],box:[],cur:0,caught:new Set([starterDex]),kills:0,catches:0,
      atkBonus:0,spdBonus:0,over:false};
 }
@@ -422,7 +439,7 @@ function startFloor(){
     ["Idle","Walk","Attack","Shoot","Hurt","Faint"].forEach(a=>spriteImg(sp.dex,a,em.shiny));
   }
   ["Idle","Walk","Attack","Shoot","Hurt","Faint"].forEach(a=>spriteImg(pm.dex,a,pm.shiny));
-  B.player.invuln=1.0;
+  B.player.invuln=1.0; refreshBallBtn(); $("ballPick").classList.add("hidden");
   document.querySelector(".foot").style.display="none";
   startMusic(boss?"boss":"battle");
   banner(boss?("⚔️ BOSS · "+DEX[B.enemies[0].mon.dex].name):("第 "+G.floor+" 层 · "+biome().name));
@@ -544,14 +561,18 @@ function throwBall(){
   if(alive.length!==1){ toast("要先只剩一只野生宝可梦才能收服"); return; }
   const e=alive[0];
   if(e.isBoss){ toast("Boss 不能收服！"); return; }
-  const kind=G.balls.ultra>0?"ultra":G.balls.great>0?"great":G.balls.poke>0?"poke":null;
+  let kind=G.ballSel||"poke";
+  if(!(G.balls[kind]>0)){
+    kind=["poke","great","ultra","master"].find(k=>G.balls[k]>0)||null;
+    if(kind){ G.ballSel=kind; refreshBallBtn(); }
+  }
   if(!kind){ toast("没有精灵球了，去商店买吧"); return; }
-  if(e.mon.hp/e.mon.maxHp>0.55){ toast("再打残一点更容易收服"); return; }
+  if(kind!=="master"&&e.mon.hp/e.mon.maxHp>0.55){ toast("再打残一点更容易收服（大师球可直接扔）"); return; }
   G.balls[kind]--;
-  const base={poke:0.42,great:0.62,ultra:0.85}[kind];
+  const base={poke:0.42,great:0.62,ultra:0.85,master:99}[kind];
   const hpFactor=1.25-e.mon.hp/e.mon.maxHp;
   const rareFactor=1-(DEX[e.mon.dex].rarity-1)*0.11;
-  const chance=clamp(base*hpFactor*rareFactor,0.05,0.97);
+  const chance=kind==="master"?1:clamp(base*hpFactor*rareFactor,0.05,0.97);
   B.catchAnim={e,t:0,phase:"throw",chance,kind,sx:B.player.x,sy:B.player.y-56,lastShake:-1,success:Math.random()<chance};
   beep(700,0.15,"sine",0.06); refreshHud();
 }
@@ -571,21 +592,44 @@ function resolveCatch(){
 }
 
 // ---------- 输入 ----------
-let joyActive=false,joyId=null,joyOX=0,joyOY=0,joyDX=0,joyDY=0;
-cv.addEventListener("touchstart",e=>{ for(const t of e.changedTouches){
-  if(t.clientX<W*0.55&&!joyActive){ joyActive=true;joyId=t.identifier;joyOX=t.clientX;joyOY=t.clientY;joyDX=joyDY=0;
-    const j=$("joy"); j.style.display="block"; j.style.left=(joyOX-60)+"px"; j.style.top=(joyOY-60)+"px"; } } e.preventDefault(); },{passive:false});
-cv.addEventListener("touchmove",e=>{ for(const t of e.changedTouches){ if(t.identifier===joyId){
-  joyDX=clamp((t.clientX-joyOX)/46,-1,1); joyDY=clamp((t.clientY-joyOY)/46,-1,1);
-  $("joyKnob").style.left=(34+joyDX*32)+"px"; $("joyKnob").style.top=(34+joyDY*32)+"px"; } } e.preventDefault(); },{passive:false});
-const endTouch=e=>{ for(const t of e.changedTouches){ if(t.identifier===joyId){ joyActive=false;joyDX=joyDY=0;$("joy").style.display="none"; } } };
-cv.addEventListener("touchend",endTouch); cv.addEventListener("touchcancel",endTouch);
-let mouseDown=false;
-cv.addEventListener("mousedown",e=>{ if(e.clientX<W*0.55){mouseDown=true;joyOX=e.clientX;joyOY=e.clientY;joyDX=joyDY=0;
-  const j=$("joy");j.style.display="block";j.style.left=(joyOX-60)+"px";j.style.top=(joyOY-60)+"px";} });
-addEventListener("mousemove",e=>{ if(mouseDown){ joyDX=clamp((e.clientX-joyOX)/46,-1,1); joyDY=clamp((e.clientY-joyOY)/46,-1,1);
-  $("joyKnob").style.left=(34+joyDX*32)+"px"; $("joyKnob").style.top=(34+joyDY*32)+"px"; } });
-addEventListener("mouseup",()=>{ mouseDown=false;joyDX=joyDY=0;$("joy").style.display="none"; });
+let joyActive=false,joyId=null,joyOX=0,joyOY=0,joyDX=0,joyDY=0,mouseDown=false;
+function joyStart(x,y,id){
+  joyActive=true; joyId=id; joyOX=x; joyOY=y; joyDX=joyDY=0;
+  const j=$("joy"); j.style.display="block";
+  j.style.left=(x-60)+"px"; j.style.top=(y-60)+"px";
+  $("joyKnob").style.left="34px"; $("joyKnob").style.top="34px";
+}
+function joyMove(x,y){
+  joyDX=clamp((x-joyOX)/46,-1,1); joyDY=clamp((y-joyOY)/46,-1,1);
+  $("joyKnob").style.left=(34+joyDX*32)+"px"; $("joyKnob").style.top=(34+joyDY*32)+"px";
+}
+function joyEnd(){ joyActive=false; joyId=null; mouseDown=false; joyDX=joyDY=0; $("joy").style.display="none"; }
+function joyAllowed(e){
+  if(!B||paused) return false;
+  const t=e.target;
+  if(t.closest&&t.closest("button,.card,.screen,#ballPick")) return false;
+  return true;
+}
+document.addEventListener("touchstart",e=>{
+  if(!joyAllowed(e)) return;
+  for(const t of e.changedTouches){
+    if(t.clientX<W*0.6&&!joyActive) joyStart(t.clientX,t.clientY,t.identifier);
+  }
+  if(joyActive) e.preventDefault();
+},{passive:false});
+document.addEventListener("touchmove",e=>{
+  if(!joyActive) return;
+  for(const t of e.changedTouches) if(t.identifier===joyId) joyMove(t.clientX,t.clientY);
+  e.preventDefault();
+},{passive:false});
+const endTouch=e=>{ for(const t of e.changedTouches) if(t.identifier===joyId) joyEnd(); };
+document.addEventListener("touchend",endTouch);
+document.addEventListener("touchcancel",endTouch);
+document.addEventListener("mousedown",e=>{
+  if(joyAllowed(e)&&e.clientX<W*0.6){ mouseDown=true; joyStart(e.clientX,e.clientY,"mouse"); }
+});
+document.addEventListener("mousemove",e=>{ if(mouseDown) joyMove(e.clientX,e.clientY); });
+document.addEventListener("mouseup",()=>{ if(mouseDown) joyEnd(); });
 function inputVec(){
   let x=joyDX,y=joyDY;
   if(keys["a"]||keys["arrowleft"])x-=1; if(keys["d"]||keys["arrowright"])x+=1;
@@ -813,7 +857,7 @@ function typeChips(sp){ return sp.types.map(t=>'<span class="tchip" style="backg
 function refreshHud(){
   if(!G) return;
   $("floorInfo").textContent="第 "+G.floor+" 层 · "+biome().name+" · "+diffName()+(isBossFloor(G.floor)?" · BOSS":"");
-  $("moneyInfo").textContent="💰"+G.money+"  🔴"+G.balls.poke+" 🔵"+G.balls.great+" 🟡"+G.balls.ultra+"  🧪"+G.potions+" 💎"+G.revives;
+  $("moneyInfo").textContent="💰"+G.money+"  🔴"+G.balls.poke+" 🔵"+G.balls.great+" 🟡"+G.balls.ultra+" 🟣"+(G.balls.master||0)+"  🧪"+G.potions+" 💎"+G.revives+" 🍭"+(G.candies||0);
   const tb=$("teamBar"); tb.innerHTML="";
   G.team.forEach((m,i)=>{
     const d=document.createElement("div");
@@ -866,7 +910,13 @@ function switchTo(i){
   banner("上吧，"+DEX[m.dex].name+"！"); beep(660,0.15,"triangle",0.06);
   refreshHud();
 }
-$("ballBtn").onclick=throwBall;
+let ballLongTimer=null, ballLongFired=false;
+$("ballBtn").addEventListener("pointerdown",e=>{ ballLongFired=false;
+  ballLongTimer=setTimeout(()=>{ ballLongFired=true; showBallPick(); beep(660,0.12,"sine",0.05); },450); });
+["pointerup","pointerleave","pointercancel"].forEach(ev=>
+  $("ballBtn").addEventListener(ev,()=>clearTimeout(ballLongTimer)));
+$("ballBtn").onclick=()=>{ if(ballLongFired){ ballLongFired=false; return; }
+  $("ballPick").classList.add("hidden"); throwBall(); };
 $("dashBtn").onclick=dash;
 $("pauseBtn").onclick=()=>{ paused=true; $("scrPause").classList.remove("hidden"); };
 $("resumeBtn").onclick=()=>{ paused=false; $("scrPause").classList.add("hidden"); };
@@ -899,6 +949,7 @@ function prefetchNext(){
     ["Idle","Walk","Attack","Shoot","portrait"].forEach(a=>spriteImg(sp.dex,a,false)); }
 }
 function winFloor(caught){ prefetchNext(); startMusic("menu"); evolveCheckAll();
+  G.shopCandy=Math.random()<0.35; G.shopMaster=Math.random()<0.15;
   const boss=isBossFloor(G.floor);
   const earn=Math.round(((boss?320:90)+G.floor*7+rnd(0,40))*(1+diffTier()*0.5));
   G.money+=earn;
@@ -921,15 +972,21 @@ function winFloor(caught){ prefetchNext(); startMusic("menu"); evolveCheckAll();
 }
 function renderRewardSide(){ if(G) saveRun(); const bb=$("boxBtn"); if(bb) bb.textContent="📦 仓库 ("+(G.box?G.box.length:0)+")";
   const row=$("shopRow"); row.innerHTML="";
-  SHOP.forEach(it=>{
+  const shopItems=[...SHOP];
+  if(G.shopCandy) shopItems.push({name:"🍭 神奇糖果",price:800,rare:true,
+    fn:()=>{ G.candies=(G.candies||0)+1; G.shopCandy=false; }});
+  if(G.shopMaster) shopItems.push({name:"🟣 大师球",price:5000,rare:true,
+    fn:()=>{ G.balls.master=(G.balls.master||0)+1; G.shopMaster=false; }});
+  shopItems.forEach(it=>{
     const d=document.createElement("div"); d.className="shopitem";
-    d.innerHTML="<b>"+it.name+"</b><small>💰"+it.price+"</small>";
+    d.innerHTML="<b>"+it.name+"</b><small>💰"+it.price+(it.rare?" · 稀有":"")+"</small>";
+    if(it.rare) d.style.borderColor="#f472b6";
     d.onclick=()=>{ if(G.money<it.price){ toast("金币不够"); return; }
       G.money-=it.price; it.fn(); beep(990,0.12,"sine",0.06); renderRewardSide(); };
     row.appendChild(d);
   });
   const info=document.createElement("div"); info.className="shopitem"; info.style.cursor="default";
-  info.innerHTML="<b>💰 "+G.money+"</b><small>🔴"+G.balls.poke+" 🔵"+G.balls.great+" 🟡"+G.balls.ultra+" 🧪"+G.potions+" 💎"+G.revives+"</small>";
+  info.innerHTML="<b>💰 "+G.money+"</b><small>🔴"+G.balls.poke+" 🔵"+G.balls.great+" 🟡"+G.balls.ultra+" 🟣"+(G.balls.master||0)+" 🧪"+G.potions+" 💎"+G.revives+" 🍭"+(G.candies||0)+"</small>";
   row.appendChild(info);
   const tg=$("teamGrid"); tg.innerHTML="";
   G.team.forEach((m,i)=>{
@@ -938,7 +995,24 @@ function renderRewardSide(){ if(G) saveRun(); const bb=$("boxBtn"); if(bb) bb.te
     d.innerHTML='<img src="'+portraitUrl(m.dex,m.shiny)+'"><div class="nm">'+(m.shiny?"✨":"")+sp.name+'</div>'+
       '<div class="tp">Lv'+m.level+" "+typeChips(sp)+'</div><div class="tp">HP '+Math.ceil(m.hp)+"/"+m.maxHp+"</div>"+
       (m.hp<=0?'<div class="tp" style="color:#f87171">已倒下</div>':"");
+    let pressTimer=null, pressFired=false;
+    d.addEventListener("pointerdown",()=>{
+      pressFired=false; d.style.outline="3px solid #f472b6"; d.style.transition="outline .2s";
+      pressTimer=setTimeout(()=>{
+        pressFired=true; d.style.outline="";
+        if((G.candies||0)>0){
+          G.candies--; m.level++; m.xp=0;
+          const oldMax=m.maxHp; m.maxHp=calcMaxHp(m);
+          m.hp=Math.min(m.maxHp,Math.max(1,m.hp)+(m.maxHp-oldMax));
+          toast("🍭 "+sp.name+" 吃了神奇糖果，升到 "+m.level+" 级！");
+          beep(1046,0.3,"triangle",0.08); tryEvolve(m); saveRun(); renderRewardSide();
+        }else toast("没有神奇糖果，商店里随机出现");
+      },3000);
+    });
+    ["pointerup","pointerleave","pointercancel"].forEach(ev=>
+      d.addEventListener(ev,()=>{ clearTimeout(pressTimer); d.style.outline=""; }));
     d.onclick=()=>{
+      if(pressFired){ pressFired=false; return; }
       if(m.hp<=0&&G.revives>0){ G.revives--; m.hp=Math.round(m.maxHp*0.5); toast(sp.name+" 复活了！"); }
       else if(m.hp>0&&m.hp<m.maxHp&&G.potions>0){ G.potions--; m.hp=Math.min(m.maxHp,m.hp+m.maxHp*0.6); toast(sp.name+" 恢复了！"); }
       else if(m.hp>0){ G.cur=i; toast("下层由 "+sp.name+" 首发"); }
@@ -948,7 +1022,7 @@ function renderRewardSide(){ if(G) saveRun(); const bb=$("boxBtn"); if(bb) bb.te
     tg.appendChild(d);
   });
   const tip=document.createElement("p"); tip.className="sub"; tip.style.width="100%";
-  tip.textContent="点队伍成员：受伤用伤药 / 倒下用复活碎片 / 健康设为首发";
+  tip.textContent="点队伍成员：受伤用伤药 / 倒下用复活碎片 / 健康设为首发；长按 3 秒用神奇糖果升 1 级（现有 🍭"+(G.candies||0)+"）";
   tg.appendChild(tip);
 }
 $("nextBtn").onclick=()=>{ G.floor++; saveRun(); startFloor(); };
@@ -971,14 +1045,14 @@ $("homeBtn").onclick=()=>showStart();
 // ---------- 存档 ----------
 function saveRun(){
   try{ localStorage.setItem("pokeEndlessRun",JSON.stringify({
-    floor:G.floor,money:G.money,balls:G.balls,potions:G.potions,revives:G.revives,
+    floor:G.floor,money:G.money,balls:G.balls,ballSel:G.ballSel,candies:G.candies||0,potions:G.potions,revives:G.revives,
     team:G.team.map(m=>({dex:m.dex,level:m.level,xp:m.xp,hp:m.hp,maxHp:m.maxHp,shiny:m.shiny,moves:m.moves})),
     box:(G.box||[]).map(m=>({dex:m.dex,level:m.level,xp:m.xp,hp:m.hp,maxHp:m.maxHp,shiny:m.shiny,moves:m.moves})),
     cur:G.cur,caught:[...G.caught],kills:G.kills,catches:G.catches,atkBonus:G.atkBonus,spdBonus:G.spdBonus})); }catch(e){}
 }
 function loadRun(){
   try{ const s=JSON.parse(localStorage.getItem("pokeEndlessRun")); if(!s||!s.team||!s.team.length) return false;
-    G={floor:s.floor,money:s.money,balls:s.balls,potions:s.potions,revives:s.revives,cur:s.cur||0,
+    G={floor:s.floor,money:s.money,balls:Object.assign({poke:0,great:0,ultra:0,master:0},s.balls),ballSel:s.ballSel||"poke",candies:s.candies||0,potions:s.potions,revives:s.revives,cur:s.cur||0,
        caught:new Set(s.caught||[]),kills:s.kills||0,catches:s.catches||0,atkBonus:s.atkBonus||0,spdBonus:s.spdBonus||0,over:false,
        team:s.team.map(t=>{ const m=makeMon(t.dex,t.level,t.shiny); m.xp=t.xp||0; m.maxHp=t.maxHp||m.maxHp; m.hp=clamp(t.hp,0,m.maxHp); if(Array.isArray(t.moves)&&t.moves.length===4) m.moves=t.moves; return m; }),
        box:(s.box||[]).filter(t=>DEX[t.dex]).map(t=>{ const m=makeMon(t.dex,t.level,t.shiny); m.xp=t.xp||0; m.maxHp=t.maxHp||m.maxHp; m.hp=clamp(t.hp,0,m.maxHp); if(Array.isArray(t.moves)&&t.moves.length===4) m.moves=t.moves; return m; })};
@@ -1200,7 +1274,7 @@ function drawBackground(t){
 }
 // ---------- 精灵球建模（Canvas 矢量绘制） ----------
 function drawBall(x,y,r,kind,angle,openAmt){
-  const top={poke:"#e3350d",great:"#2a6fd6",ultra:"#2b2b33"}[kind]||"#e3350d";
+  const top={poke:"#e3350d",great:"#2a6fd6",ultra:"#2b2b33",master:"#7b2dbe"}[kind]||"#e3350d";
   ctx.save(); ctx.translate(x,y); ctx.rotate(angle||0);
   ctx.fillStyle="rgba(0,0,0,.3)";
   ctx.beginPath(); ctx.ellipse(0,r*0.92,r*0.82,r*0.26,0,0,6.29); ctx.fill();
@@ -1221,6 +1295,11 @@ function drawBall(x,y,r,kind,angle,openAmt){
     ctx.save(); ctx.beginPath(); ctx.arc(0,0,r,Math.PI,2*Math.PI); ctx.closePath(); ctx.clip();
     ctx.rotate(-0.6); ctx.fillRect(-r*1.1,-r*0.95,r*0.34,r*0.95);
     ctx.rotate(1.2); ctx.fillRect(r*0.72,-r*0.95,r*0.34,r*0.95); ctx.restore(); }
+  if(kind==="master"){ ctx.fillStyle="#f472b6";
+    ctx.save(); ctx.beginPath(); ctx.arc(0,0,r,Math.PI,2*Math.PI); ctx.closePath(); ctx.clip();
+    ctx.beginPath(); ctx.arc(-r*0.45,-r*0.42,r*0.3,0,6.29); ctx.arc(r*0.45,-r*0.42,r*0.3,0,6.29); ctx.fill();
+    ctx.fillStyle="#fff"; ctx.font="bold "+Math.round(r*0.62)+"px sans-serif"; ctx.textAlign="center";
+    ctx.fillText("M",0,-r*0.18); ctx.restore(); }
   if(kind==="ultra"){ ctx.fillStyle="#f8d030";
     ctx.save(); ctx.beginPath(); ctx.arc(0,0,r,Math.PI,2*Math.PI); ctx.closePath(); ctx.clip();
     ctx.fillRect(-r,-r*0.62,r*2,r*0.3); ctx.restore(); }
@@ -1396,6 +1475,29 @@ function showSkillPick(){
 }
 function backToReward(){ hideAll(); $("scrReward").classList.remove("hidden"); renderRewardSide(); }
 $("skillCancelBtn").onclick=()=>backToReward();
+// ---------- 精灵球选择（长按收服按钮） ----------
+const BALL_INFO={poke:{name:"精灵球",color:"#e3350d"},great:{name:"超级球",color:"#2a6fd6"},
+ ultra:{name:"高级球",color:"#2b2b33"},master:{name:"大师球",color:"#7b2dbe"}};
+function refreshBallBtn(){
+  const kind=G&&G.ballSel?G.ballSel:"poke";
+  const btn=$("ballBtn"); if(!btn) return;
+  btn.innerHTML='<span style="display:block;width:26px;height:26px;border-radius:50%;margin:0 auto 1px;'+
+   'background:linear-gradient(180deg,'+BALL_INFO[kind].color+' 0 46%,#22242e 46% 54%,#fff 54% 100%);'+
+   'border:2px solid #22242e"></span>'+BALL_INFO[kind].name.replace("精灵","").replace("球","")+"球";
+}
+function showBallPick(){
+  const row=$("ballPickRow"); row.innerHTML="";
+  Object.keys(BALL_INFO).forEach(kind=>{
+    const d=document.createElement("div");
+    d.className="bpItem"+(G.ballSel===kind?" sel":"");
+    d.innerHTML='<div class="dot" style="background:linear-gradient(180deg,'+BALL_INFO[kind].color+' 0 50%,#fff 50% 100%)"><i></i><b></b></div>'+
+      BALL_INFO[kind].name+"<br>×"+(G.balls[kind]||0);
+    d.onclick=e=>{ e.stopPropagation(); G.ballSel=kind; refreshBallBtn(); saveRun();
+      $("ballPick").classList.add("hidden"); toast("已切换为"+BALL_INFO[kind].name); };
+    row.appendChild(d);
+  });
+  $("ballPick").classList.remove("hidden");
+}
 document.addEventListener("visibilitychange",()=>{ if(document.hidden&&G&&B&&!B.over) saveRun(); });
 window.addEventListener("pagehide",()=>{ if(G&&B&&!B.over) saveRun(); });
 showStart();
