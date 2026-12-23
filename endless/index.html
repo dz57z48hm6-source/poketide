@@ -5,7 +5,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>宝可梦·无尽对战</title>
 <style>
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
+img{-webkit-user-drag:none;pointer-events:none}
+#savePanel{width:min(560px,92vw);background:rgba(10,14,40,.85);border:1px solid rgba(255,255,255,.3);border-radius:16px;padding:12px;margin-top:8px;text-align:center}
+#saveCode{width:100%;height:84px;border-radius:10px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.08);color:#fff;padding:8px;font-size:12px;user-select:text;-webkit-user-select:text;-webkit-touch-callout:default;touch-action:auto}
+#saveStatus{font-size:13px;min-height:18px;margin:6px 0 2px;opacity:.92}
 html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#0b1026;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:#fff;user-select:none;-webkit-user-select:none;touch-action:none}
 #cv{position:fixed;inset:0;width:100%;height:100%;display:block}
 .screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px;background:radial-gradient(ellipse at 50% 30%,#24306e 0%,#0b1026 70%);z-index:20;overflow-y:auto}
@@ -200,15 +204,26 @@ body:has(#scrReward:not(.hidden)) .foot{display:none}
 
 <div id="scrStart" class="screen">
   <h1>宝可梦·无尽对战</h1>
-  <p class="sub">即时对战 × 肉鸽无尽塔<br>走位躲招，手动放技能，打残收服组队，每 10 层挑战 Boss<br>你能爬到第几层？</p>
+  <p class="sub">即时对战 × 肉鸽无尽塔<br>纯站桩对战，手动放技能，打残收服组队，每 10 层挑战 Boss<br>你能爬到第几层？</p>
   <div id="bestLine" class="sub" style="margin-bottom:8px"></div>
   <button class="btn hidden" id="continueBtn">继续上次的挑战</button>
   <button class="btn" id="newBtn">开始新挑战</button>
   <button class="btn ghost" id="howBtn">玩法说明</button>
+  <button class="btn ghost" id="saveBtn">💾 存档备份</button>
+  <div id="savePanel" class="hidden">
+    <div style="font-weight:800">存档备份 / 恢复</div>
+    <p class="sub" style="margin:4px 0 8px;font-size:12px">存档只存在这个浏览器里。导出一串存档码存到备忘录，清缓存或换浏览器时粘贴回来导入，队伍、仓库、金币都不会丢。</p>
+    <textarea id="saveCode" placeholder="点「导出存档码」生成；恢复时把存档码粘贴到这里再点「导入」"></textarea>
+    <div id="saveStatus"></div>
+    <button class="btn ghost" id="exportBtn">导出存档码</button>
+    <button class="btn ghost" id="importBtn">导入存档码</button>
+    <button class="btn ghost" id="saveCloseBtn">关闭</button>
+  </div>
   <p class="sub" id="howText" style="display:none;max-width:560px;text-align:left">
     · 纯站桩对战：双方都不移动，点技能出招，🛡️守住可短暂无敌躲大招<br>
     · 长按收服按钮换精灵球；备战页双击精灵用经验糖果、长按 3 秒用神奇糖果<br>
-    · 右下 4 个按钮 = 技能（电脑 1-4），冲刺可穿招<br>
+    · 右下 4 个按钮 = 技能（电脑 1-4），守住可短暂无敌躲大招<br>
+    · 首页「存档备份」可导出存档码，清缓存或换浏览器后导入恢复<br>
     · 野生宝可梦血量低于一半时，点「收服」扔球，成功加入队伍（最多 6 只）<br>
     · 点左上队伍头像可换上场宝可梦<br>
     · 每层胜利后三选一奖励 + 商店补给，技能学习机可换技能搭配；每 10 层换生态区并出现 Boss<br>
@@ -957,8 +972,9 @@ function renderRewardSide(){ if(G) saveRun(); const bb=$("boxBtn"); if(bb) bb.te
     let pressTimer=null, pressFired=false;
     d.addEventListener("pointerdown",()=>{
       pressFired=false; d.style.outline="3px solid #f472b6";
+      d.style.transition="transform 3s linear"; d.style.transform="scale(.9)";
       pressTimer=setTimeout(()=>{
-        pressFired=true; d.style.outline="";
+        pressFired=true; d.style.outline=""; d.style.transition=""; d.style.transform="";
         if((G.candies||0)>0){
           G.candies--; m.level++; m.xp=0;
           const oldMax=m.maxHp; m.maxHp=calcMaxHp(m);
@@ -969,7 +985,7 @@ function renderRewardSide(){ if(G) saveRun(); const bb=$("boxBtn"); if(bb) bb.te
       },3000);
     });
     ["pointerup","pointerleave","pointercancel"].forEach(ev=>
-      d.addEventListener(ev,()=>{ clearTimeout(pressTimer); d.style.outline=""; }));
+      d.addEventListener(ev,()=>{ clearTimeout(pressTimer); d.style.outline=""; d.style.transition=""; d.style.transform=""; }));
     d.onclick=()=>{
       const now=Date.now();
       if(pressFired){ pressFired=false; return; }
@@ -1062,6 +1078,45 @@ function showPick(){
 $("newBtn").onclick=()=>{ ensureAudio(); startMusic("menu"); showPick(); };
 $("continueBtn").onclick=()=>{ if(loadRun()) startFloor(); else showPick(); };
 $("howBtn").onclick=()=>{ const h=$("howText"); h.style.display=h.style.display==="none"?"block":"none"; };
+// ---------- 存档备份（导出/导入存档码） ----------
+document.addEventListener("contextmenu",e=>{ if(e.target.id!=="saveCode") e.preventDefault(); });
+function saveStatus(t){ $("saveStatus").textContent=t; }
+$("saveBtn").onclick=()=>{ $("savePanel").classList.toggle("hidden"); saveStatus(""); };
+$("saveCloseBtn").onclick=()=>$("savePanel").classList.add("hidden");
+$("exportBtn").onclick=()=>{
+  const run=localStorage.getItem("pokeEndlessRun");
+  if(!run){ saveStatus("还没有进行中的存档，先开始一局再导出。"); return; }
+  const payload={v:1,run:JSON.parse(run),
+    best:+localStorage.getItem("pokeEndlessBest")||0,
+    dex:JSON.parse(localStorage.getItem("pokeEndlessDex")||"[]")};
+  const code="POKE1:"+btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
+  const ta=$("saveCode"); ta.value=code; ta.focus(); ta.select();
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(code).then(
+      ()=>saveStatus("✅ 存档码已复制，粘贴到备忘录保存好。"),
+      ()=>saveStatus("存档码已生成，长按上方文本框全选复制。"));
+  }else saveStatus("存档码已生成，长按上方文本框全选复制。");
+};
+$("importBtn").onclick=()=>{
+  const raw=$("saveCode").value.trim();
+  if(!raw){ saveStatus("先把存档码粘贴到上方文本框。"); return; }
+  let payload;
+  try{
+    const b64=raw.startsWith("POKE1:")?raw.slice(6):raw;
+    payload=JSON.parse(decodeURIComponent(escape(atob(b64.replace(/\s+/g,"")))));
+  }catch(e){ saveStatus("❌ 存档码不对，检查有没有复制完整。"); return; }
+  const run=payload&&payload.run;
+  if(!run||!Array.isArray(run.team)||!run.team.length||
+     !run.team.every(t=>DEX[t.dex]&&isFinite(t.level))){
+    saveStatus("❌ 这串存档码里没有有效的队伍数据。"); return; }
+  if(localStorage.getItem("pokeEndlessRun")&&
+     !confirm("导入会覆盖当前存档（第 "+(JSON.parse(localStorage.getItem("pokeEndlessRun")).floor||"?")+" 层），确定吗？")) return;
+  localStorage.setItem("pokeEndlessRun",JSON.stringify(run));
+  if(isFinite(payload.best)) localStorage.setItem("pokeEndlessBest",payload.best);
+  if(Array.isArray(payload.dex)) localStorage.setItem("pokeEndlessDex",JSON.stringify(payload.dex));
+  showStart();
+  saveStatus("✅ 导入成功：第 "+run.floor+" 层，队伍 "+run.team.length+" 只。点「继续上次的挑战」接着玩。");
+};
 // ---------- BGM（WebAudio 合成，宝可梦对战风格芯片音乐） ----------
 let musicMode=null, musicTimer=null, musicStep=0, musicNextT=0, musicGain=null;
 const mtof=m=>440*Math.pow(2,(m-69)/12);
