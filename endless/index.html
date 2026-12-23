@@ -206,7 +206,7 @@ body:has(#scrReward:not(.hidden)) .foot{display:none}
   <button class="btn" id="newBtn">开始新挑战</button>
   <button class="btn ghost" id="howBtn">玩法说明</button>
   <p class="sub" id="howText" style="display:none;max-width:560px;text-align:left">
-    · 点哪里精灵走去哪里，按住拖动跟着手指走（电脑 WASD / 方向键）<br>
+    · 站桩对战：不用移动，专心放技能、冲刺躲招、收服换宠<br>
     · 长按收服按钮换精灵球；备战页长按精灵 3 秒用神奇糖果<br>
     · 右下 4 个按钮 = 技能（电脑 1-4），冲刺可穿招<br>
     · 野生宝可梦血量低于一半时，点「收服」扔球，成功加入队伍（最多 6 只）<br>
@@ -593,53 +593,8 @@ function resolveCatch(){
 }
 
 // ---------- 输入 ----------
-let joyActive=false,joyId=null,moveTarget=null;
-function setMoveTarget(x,y){
-  moveTarget={x:clamp(x,44,W-44),y:clamp(y,H*0.2,H-56)};
-}
-function joyAllowed(e){
-  if(!B||paused) return false;
-  const t=e.target;
-  if(t.closest&&t.closest("button,.card,.screen,#ballPick")) return false;
-  return true;
-}
-document.addEventListener("pointerdown",e=>{
-  if(!joyAllowed(e)||joyActive) return;
-  if(e.clientX<W*0.7){ joyActive=true; joyId=e.pointerId; setMoveTarget(e.clientX,e.clientY); }
-});
-document.addEventListener("pointermove",e=>{
-  if(joyActive&&e.pointerId===joyId) setMoveTarget(e.clientX,e.clientY);
-});
-const ptrEnd=e=>{ if(joyActive&&e.pointerId===joyId){ joyActive=false; joyId=null; } };
-document.addEventListener("pointerup",ptrEnd);
-document.addEventListener("pointercancel",ptrEnd);
-document.addEventListener("touchstart",e=>{
-  if(!joyAllowed(e)||joyActive) return;
-  for(const t of e.changedTouches)
-    if(t.clientX<W*0.7){ joyActive=true; joyId="t"+t.identifier;
-      setMoveTarget(t.clientX,t.clientY); e.preventDefault(); }
-},{passive:false});
-document.addEventListener("touchmove",e=>{
-  if(!joyActive) return;
-  for(const t of e.changedTouches)
-    if("t"+t.identifier===joyId) setMoveTarget(t.clientX,t.clientY);
-  e.preventDefault();
-},{passive:false});
-const endTouch=e=>{ for(const t of e.changedTouches)
-  if("t"+t.identifier===joyId){ joyActive=false; joyId=null; } };
-document.addEventListener("touchend",endTouch);
-document.addEventListener("touchcancel",endTouch);
-function inputVec(){
-  let x=0,y=0;
-  if(moveTarget&&B){
-    const dx=moveTarget.x-B.player.x, dy=moveTarget.y-B.player.y, d=Math.hypot(dx,dy);
-    if(d<14) moveTarget=null; else { x=dx/d; y=dy/d; }
-  }
-  if(keys["a"]||keys["arrowleft"])x-=1; if(keys["d"]||keys["arrowright"])x+=1;
-  if(keys["w"]||keys["arrowup"])y-=1; if(keys["s"]||keys["arrowdown"])y+=1;
-  const l=Math.hypot(x,y); if(l>1){x/=l;y/=l;}
-  return {x,y};
-}
+let moveTarget=null;
+function inputVec(){ return {x:0,y:0}; } // 站桩对战，不手动移动
 
 // ---------- 更新 ----------
 function updateEnt(ent,dt){
