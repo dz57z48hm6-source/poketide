@@ -178,6 +178,33 @@ body:has(#scrReward:not(.hidden)) .foot{display:none}
  background:#fff;border:2px solid #22242e;transform:translate(-50%,-50%)}
 #cv{touch-action:none}
 #hud button{touch-action:none}
+/* 道具 / 特殊商场 */
+#itemsBtn{position:fixed;bottom:calc(env(safe-area-inset-bottom) + 10px);left:112px;z-index:22;padding:11px 14px;margin:0;font-size:15px}
+#mallBtn{position:fixed;bottom:calc(env(safe-area-inset-bottom) + 10px);left:204px;z-index:22;padding:11px 14px;margin:0;font-size:15px}
+#itemsBtn:active,#mallBtn:active{transform:translateY(3px)}
+#scrItems,#scrMall{justify-content:flex-start;overflow-y:auto;padding:14px 12px 84px}
+#scrItems .card{width:96px;padding:6px 4px;border-radius:13px}
+#scrItems .card img{width:46px;height:46px}
+#scrItems .nm{font-size:13px}#scrItems .tp{font-size:11px}
+.itemList{display:flex;flex-direction:column;gap:7px;width:min(620px,96vw);margin-top:8px}
+.itemRow{display:flex;align-items:center;gap:10px;text-align:left;background:rgba(255,255,255,.09);
+ border:1.5px solid rgba(255,255,255,.22);border-radius:13px;padding:8px 12px;cursor:pointer;color:#fff;font-family:inherit}
+.itemRow:active{transform:scale(.98)}
+.itemRow .ic{font-size:26px;flex:none}
+.itemRow .grow{flex:1;min-width:0}
+.itemRow b{font-size:15px}
+.itemRow small{display:block;opacity:.85;font-size:12px;line-height:1.4}
+.itemRow .cnt{font-weight:800;white-space:nowrap}
+.itemRow .price{font-weight:900;color:#ffd94d;white-space:nowrap}
+.mallClose{position:fixed;bottom:calc(env(safe-area-inset-bottom) + 10px);left:50%;transform:translateX(-50%);z-index:22;padding:11px 40px;margin:0}
+.mallClose:active{transform:translateX(-50%) translateY(3px)}
+.heldLine{color:#ffd94d;font-weight:700}
+@media (max-width:640px){
+ #boxBtn{left:6px;padding:10px 9px;font-size:13px}
+ #itemsBtn{left:88px;padding:10px 9px;font-size:13px}
+ #mallBtn{left:170px;padding:10px 9px;font-size:13px}
+ #nextBtn{right:6px;padding:10px 13px;font-size:14px}
+}
 #walletBar{position:fixed;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom) + 58px);z-index:22;
  display:flex;flex-wrap:wrap;gap:4px 12px;justify-content:center;align-items:center;
  background:rgba(248,248,240,.95);border:2.5px solid #3a3f4a;border-radius:14px;color:#2b2f3a;
@@ -245,6 +272,7 @@ body:has(#scrReward:not(.hidden)) .foot{display:none}
     · 野生宝可梦血量低于一半时，点「收服」扔球，成功加入队伍（最多 6 只）<br>
     · 点左上队伍头像可换上场宝可梦<br>
     · 每层胜利后三选一奖励 + 商店补给，技能学习机可换技能搭配；每 10 层换生态区并出现 Boss<br>
+    · 备战页「🎒 道具」给精灵装备携带道具（剩饭、讲究头带、气势披带等），「🏬 特殊商场」可购买这些对战道具<br>
     · 队伍最高等级每满 100 级难度升一档：普通→困难→地狱→噩梦…，奖励同步提高<br>
     · 升级解锁更多技能，全部宝可梦按等级进化（亲密度/进化石/交换等条件进化也改成等级）；注意属性克制！
   </p>
@@ -266,6 +294,8 @@ body:has(#scrReward:not(.hidden)) .foot{display:none}
   <div class="grid" id="teamGrid" style="margin-top:6px"></div>
   <div id="walletBar"></div>
   <button class="btn ghost" id="boxBtn">📦 仓库</button>
+  <button class="btn ghost" id="itemsBtn">🎒 道具</button>
+  <button class="btn ghost" id="mallBtn">🏬 特殊商场</button>
   <button class="btn" id="nextBtn">进入下一层 →</button>
 </div>
 
@@ -292,6 +322,22 @@ body:has(#scrReward:not(.hidden)) .foot{display:none}
   <div class="grid" id="skillCandGrid" style="gap:8px;margin-top:10px"></div>
   <div class="grid" id="skillSlotGrid" style="gap:8px;margin-top:10px"></div>
   <button class="btn ghost" id="skillCancelBtn" style="margin-top:14px">取消</button>
+</div>
+
+<div id="scrItems" class="screen hidden">
+  <div class="big" style="font-size:24px">🎒 携带道具</div>
+  <p class="sub" id="itemsHint" style="margin-bottom:8px">先点选一只精灵，再点下方道具给它装备（每只只能带一件）</p>
+  <div class="grid" id="itemsTeamGrid" style="gap:7px"></div>
+  <div class="itemList" id="itemsList"></div>
+  <button class="btn mallClose" id="itemsCloseBtn">返回备战</button>
+</div>
+
+<div id="scrMall" class="screen hidden">
+  <div class="big" style="font-size:24px">🏬 特殊商场</div>
+  <p class="sub" id="mallMoney" style="margin-bottom:4px"></p>
+  <p class="sub" style="margin:0 0 4px;font-size:12px">出售对战携带道具，买到后在备战页「🎒 道具」里给精灵装备</p>
+  <div class="itemList" id="mallItemList"></div>
+  <button class="btn mallClose" id="mallCloseBtn">返回备战</button>
 </div>
 
 <div id="scrOver" class="screen hidden">
@@ -375,17 +421,32 @@ const BIOMES=[
  {name:"云端天空",bg:["#6db3e8","#4788c4"],prop:"#cfeaff",scene:"sky",accent:"#ffffff"},
  {name:"深渊裂隙",bg:["#241433","#12081f"],prop:"#3d2159",scene:"abyss",accent:"#c084fc"}];
 const STARTERS=[1,4,7,152,155,158,252,255,258,25,133,447];
+// ---------- 携带道具 ----------
+const ITEMS={
+ leftovers:{name:"剩饭",ic:"🍱",price:900,desc:"战斗中每秒回复 1.2% HP"},
+ choiceband:{name:"讲究头带",ic:"🎽",price:1400,desc:"造成的伤害 +25%"},
+ lifeorb:{name:"生命宝珠",ic:"🔮",price:2200,desc:"伤害 +30%，每次命中自损 4% HP"},
+ focussash:{name:"气势披带",ic:"🎗️",price:2000,desc:"满血受到致命伤害时保留 1 HP（每场一次）"},
+ shellbell:{name:"贝壳之铃",ic:"🐚",price:1200,desc:"造成伤害时回复伤害量 12% 的 HP"},
+ scopelens:{name:"焦点镜",ic:"🔭",price:1500,desc:"暴击率 +25%，暴击造成 1.6 倍伤害"},
+ quickclaw:{name:"先制之爪",ic:"🦀",price:1100,desc:"技能冷却 -20%"},
+ kingsrock:{name:"王者之证",ic:"👑",price:1300,desc:"命中时 20% 使敌方麻痹并延长其技能冷却"},
+ eviolite:{name:"进化奇石",ic:"🪨",price:800,desc:"还能进化的宝可梦受伤 -30%"},
+ sitrus:{name:"文柚果",ic:"🍊",price:600,desc:"HP 低于 50% 时自动回复 25% HP（每场一次）"}};
+function heldName(held){ return held&&ITEMS[held]?ITEMS[held].name:""; }
+function heldIcon(held){ return held&&ITEMS[held]?ITEMS[held].ic:""; }
+function addItem(id,n){ if(!G.items) G.items={}; G.items[id]=(G.items[id]||0)+(n||1); }
 
 // ---------- 状态 ----------
 let G=null;
 function newRun(starterDex){
   G={floor:1,money:120,balls:{poke:5,great:2,ultra:0,master:0},ballSel:"poke",candies:0,expCandies:0,potions:2,revives:1,
      team:[makeMon(starterDex,6)],box:[],cur:0,caught:new Set([starterDex]),kills:0,catches:0,
-     atkBonus:0,spdBonus:0,over:false};
+     atkBonus:0,spdBonus:0,items:{},critBonus:0,cdBonus:0,shieldNext:0,over:false};
 }
 function makeMon(dex,level,shiny){
   const sp=DEX[dex];
-  const m={dex,level,xp:0,shiny:!!shiny,moves:makeMoves(sp),cds:[0,0,0,0]};
+  const m={dex,level,xp:0,shiny:!!shiny,moves:makeMoves(sp),cds:[0,0,0,0],held:null};
   m.maxHp=calcMaxHp(m); m.hp=m.maxHp; return m;
 }
 function calcMaxHp(m){ const sp=DEX[m.dex]; return Math.round(sp.hp*(1+(m.level-1)*0.085)+m.level*2); }
@@ -467,7 +528,7 @@ function enemyLevel(boss){
   return Math.max(3,Math.round(Math.max(base,target)));
 }
 function makeEntity(mon,x,y,side,scale){
-  return {mon,x,y,vx:0,vy:0,side,scale:scale||2.3,dirx:side==="p"?1:-1,diry:0,
+  return {mon,x,y,vx:0,vy:0,side,scale:scale||2.3,dirx:side==="p"?1:-1,diry:0,sashUsed:false,sitrusUsed:false,
     anim:"Idle",animT:rnd(0,1),actT:0,hurtT:0,flash:0,status:null,statusT:0,dotT:0,dashT:0,dashVx:0,dashVy:0,dashCd:0,
     aiT:rnd(0.4,1.2),strafe:choice([-1,1]),dead:false,spawnT:0.6,invuln:0,orbitT:0};
 }
@@ -482,13 +543,14 @@ function startFloor(){
     const sp=pickEnemy(boss);
     const em=makeMon(sp.dex,enemyLevel(boss)-(n===2&&i===1?2:0),Math.random()<1/256);
     em.maxHp=Math.round(em.maxHp*(boss?2.0:1.55)*(1+diffTier()*0.4)*bstComp(sp)); em.hp=em.maxHp; em.dmgScale=(boss?0.58:1)*(1+diffTier()*0.22)*Math.sqrt(bstComp(sp));
+    if(boss&&Math.random()<0.3) em.held=choice(["leftovers","choiceband"]);
     const e=makeEntity(em,W*0.74,H*(n===1?0.5:0.34+i*0.3),"e",boss?3.4:2.4);
     e.isBoss=boss; e.minionStage=0;
     B.enemies.push(e);
     ["Idle","Walk","Attack","Shoot","Hurt","Faint"].forEach(a=>spriteImg(sp.dex,a,em.shiny));
   }
   ["Idle","Walk","Attack","Shoot","Hurt","Faint"].forEach(a=>spriteImg(pm.dex,a,pm.shiny));
-  B.player.invuln=1.0; moveTarget=null; refreshBallBtn(); $("ballPick").classList.add("hidden");
+  B.player.invuln=(G.shieldNext>0)?3.5:1.0; if(G.shieldNext>0){ G.shieldNext--; saveRun(); } moveTarget=null; refreshBallBtn(); $("ballPick").classList.add("hidden");
   document.querySelector(".foot").style.display="none";
   startMusic(boss?"boss":"battle");
   banner(boss?("⚔️ BOSS · "+DEX[B.enemies[0].mon.dex].name):("第 "+G.floor+" 层 · "+biome().name));
@@ -497,29 +559,65 @@ function startFloor(){
 }
 function banner(txt){ const b=$("banner"); b.textContent=txt; b.style.opacity=1; setTimeout(()=>b.style.opacity=0,1700); }
 let toastTimer=null;
-function toast(txt){ const t=$("toast"); t.textContent=txt; t.style.opacity=1; clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.style.opacity=0,1900); }
-function hideAll(){ document.querySelector(".foot").style.display=""; ["scrStart","scrPick","scrReward","scrOver","scrPause","scrBox","scrSkill"].forEach(id=>$(id).classList.add("hidden")); $("hud").classList.add("hidden"); }
+function toast(txt){ const t=$("toast"); t.textContent=txt; t.style.opacity=1;
+  const rt=$("rToast"); if(rt){ rt.textContent=txt; rt.style.opacity=1; }
+  clearTimeout(toastTimer); toastTimer=setTimeout(()=>{ t.style.opacity=0; if(rt) rt.style.opacity=0; },1900); }
+function hideAll(){ document.querySelector(".foot").style.display=""; ["scrStart","scrPick","scrReward","scrOver","scrPause","scrBox","scrSkill","scrItems","scrMall"].forEach(id=>$(id).classList.add("hidden")); $("hud").classList.add("hidden"); }
 
 function dmgCalc(attMon,defMon,move){
   const sp=DEX[attMon.dex];
   const stab=sp.types.includes(move.type)?1.3:1;
   const eff=typeEff(move.type,DEX[defMon.dex].types);
   let d=move.power*sp.atk*(1+(attMon.level-1)*0.075)*stab*eff*rnd(0.9,1.1);
-  if(G.team.includes(attMon)) d*=1+G.atkBonus; else d*=Math.min(0.78,0.31+G.floor*0.008)*(attMon.dmgScale||1);
-  return {d:Math.max(1,Math.round(d)),eff};
+  const isPlayer=G&&G.team.includes(attMon);
+  if(isPlayer) d*=1+G.atkBonus; else d*=Math.min(0.78,0.31+G.floor*0.008)*(attMon.dmgScale||1);
+  if(attMon.held==="choiceband") d*=1.25;
+  if(attMon.held==="lifeorb") d*=1.30;
+  let crit=false;
+  if(eff>0){
+    const critChance=Math.min(0.8,(isPlayer?(G.critBonus||0):0)+(attMon.held==="scopelens"?0.25:0));
+    if(Math.random()<critChance){ crit=true; d*=1.6; }
+  }
+  return {d:Math.max(1,Math.round(d)),eff,crit};
 }
-function hurt(ent,amount,eff,attType){
+function hurt(ent,amount,eff,attType,attMon,crit){
   if(ent.dead||ent.invuln>0) return;
-  ent.mon.hp=Math.max(0,ent.mon.hp-amount); ent.hurtT=0.28; ent.flash=0.12;
-  B.floats.push({x:ent.x+rnd(-14,14),y:ent.y-70*ent.scale/2.4,txt:amount,color:eff>1?"#ffd94d":eff<1?"#bcd":"#fff",t:0,big:eff>1});
+  const m=ent.mon;
+  if(m.held==="eviolite"&&EVOMAP[m.dex]) amount=Math.round(amount*0.7);
+  amount=Math.max(1,amount);
+  const wasFull=m.hp>=m.maxHp;
+  let sashSaved=false;
+  if(m.held==="focussash"&&!ent.sashUsed&&wasFull&&amount>=m.hp){
+    ent.sashUsed=true; sashSaved=true; m.hp=1;
+  }else{
+    m.hp=Math.max(0,m.hp-amount);
+  }
+  ent.hurtT=0.28; ent.flash=0.12;
+  B.floats.push({x:ent.x+rnd(-14,14),y:ent.y-70*ent.scale/2.4,txt:amount,
+    color:crit?"#ff5f45":eff>1?"#ffd94d":eff<1?"#bcd":"#fff",t:0,big:eff>1||crit});
+  if(crit) B.floats.push({x:ent.x,y:ent.y-96*ent.scale/2.4,txt:"会心一击！",color:"#ff5f45",t:0,big:true});
   burst(ent.x,ent.y-30,TCOLOR[attType]||"#fff",eff>1?18:10,attType);
-  beep(eff>1?880:440,0.07,"square",0.035);
-  if(eff>1) toast("效果拔群！"); else if(eff===0) toast("没有效果…");
+  beep(crit?1180:eff>1?880:440,0.07,"square",0.035);
+  if(sashSaved) toast("🎗️ "+DEX[m.dex].name+" 靠气势披带撑住了！");
+  else if(crit) toast("💥 会心一击！");
+  else if(eff>1) toast("效果拔群！"); else if(eff===0) toast("没有效果…");
+  // 攻击者携带道具
+  if(attMon&&eff>0&&amount>0){
+    if(attMon.held==="shellbell"&&attMon.hp>0)
+      attMon.hp=Math.min(attMon.maxHp,attMon.hp+amount*0.12);
+    if(attMon.held==="lifeorb"&&attMon.hp>1)
+      attMon.hp=Math.max(1,attMon.hp-attMon.maxHp*0.04);
+    if(attMon.held==="kingsrock"&&m.hp>0&&Math.random()<0.2){
+      if(!ent.status){ ent.status="para"; ent.statusT=4; }
+      m.cds=m.cds.map(c=>c+1.5);
+      toast("👑 王者之证使 "+DEX[m.dex].name+" 畏缩麻痹了！");
+    }
+  }
   // 异常状态
   const st={fire:"burn",poison:"poison",electric:"para",ice:"para"}[attType];
-  if(st&&!ent.status&&Math.random()<0.14&&ent.mon.hp>0){ ent.status=st; ent.statusT=6;
-    toast(DEX[ent.mon.dex].name+(st==="burn"?" 被灼伤了！":st==="poison"?" 中毒了！":" 麻痹了！")); }
-  if(ent.mon.hp<=0) faint(ent);
+  if(st&&!ent.status&&Math.random()<0.14&&m.hp>0){ ent.status=st; ent.statusT=6;
+    toast(DEX[m.dex].name+(st==="burn"?" 被灼伤了！":st==="poison"?" 中毒了！":" 麻痹了！")); }
+  if(m.hp<=0) faint(ent);
   refreshHud();
 }
 function burst(x,y,color,n,type){ for(let i=0;i<n;i++){ const a=rnd(0,6.28),s=rnd(40,220);
@@ -594,7 +692,7 @@ function useMove(i){
   const p=B.player, m=p.mon;
   if(p.dead||i>=unlockedMoves(m)||m.cds[i]>0) return;
   const t=nearestEnemy(p.x,p.y); if(!t) return;
-  m.cds[i]=m.moves[i].cd; fireMove(p,m.moves[i],t); refreshMoves();
+  m.cds[i]=m.moves[i].cd*(1-Math.min(0.5,G.cdBonus||0))*(m.held==="quickclaw"?0.8:1); fireMove(p,m.moves[i],t); refreshMoves();
 }
 function dash(){
   if(!B||paused||B.player.dead||B.player.dashCd>0) return;
@@ -647,6 +745,17 @@ function updateEnt(ent,dt){
   ent.actT=Math.max(0,ent.actT-dt); ent.invuln=Math.max(0,ent.invuln-dt);
   ent.spawnT=Math.max(0,ent.spawnT-dt); ent.dashCd=Math.max(0,(ent.dashCd||0)-dt);
   ent.mon.cds=ent.mon.cds.map(c=>Math.max(0,c-dt));
+  if(!ent.dead&&ent.mon.hp>0){
+    if(ent.mon.held==="leftovers"&&ent.mon.hp<ent.mon.maxHp)
+      ent.mon.hp=Math.min(ent.mon.maxHp,ent.mon.hp+ent.mon.maxHp*0.012*dt);
+    if(ent.mon.held==="sitrus"&&!ent.sitrusUsed&&ent.mon.hp<ent.mon.maxHp*0.5){
+      ent.sitrusUsed=true;
+      ent.mon.hp=Math.min(ent.mon.maxHp,ent.mon.hp+ent.mon.maxHp*0.25);
+      B.floats.push({x:ent.x,y:ent.y-70,txt:"🍊 文柚果",color:"#a7f3a0",t:0});
+      toast("🍊 "+DEX[ent.mon.dex].name+" 吃了文柚果回复体力！");
+      refreshHud();
+    }
+  }
   if(ent.status&&!ent.dead){
     ent.statusT-=dt; ent.dotT-=dt;
     if(ent.statusT<=0) ent.status=null;
@@ -660,7 +769,7 @@ function updateEnt(ent,dt){
     if(ent.dashMove&&!ent.dashHit){
       const targets=ent.side==="p"?B.enemies:[B.player];
       for(const t of targets){ if(!t.dead&&Math.hypot(t.x-ent.x,t.y-ent.y)<62){
-        ent.dashHit=true; const {d,eff}=dmgCalc(ent.mon,t.mon,ent.dashMove); hurt(t,d,eff,ent.dashMove.type); } }
+        ent.dashHit=true; const {d,eff,crit}=dmgCalc(ent.mon,t.mon,ent.dashMove); hurt(t,d,eff,ent.dashMove.type,ent.mon,crit); } }
     }
   }
   ent.x=clamp(ent.x,44,W-44); ent.y=clamp(ent.y,H*0.2,H-56);
@@ -705,7 +814,7 @@ function updateBattle(dt){
     if(e.spawnT<=0&&!p.dead&&!B.catchAnim){
       for(let i=usable-1;i>=0;i--){
         if(e.mon.cds[i]<=0&&dist<460&&Math.random()<dt*(i===0?1.25:0.65)){
-          e.mon.cds[i]=e.mon.moves[i].cd*rnd(1.5,1.95);
+          e.mon.cds[i]=e.mon.moves[i].cd*rnd(1.5,1.95)*(e.mon.held==="quickclaw"?0.8:1);
           const mv=Object.assign({},e.mon.moves[i]);
           if(e.rage) mv.power*=e.rage;
           fireMove(e,mv,p); break;
@@ -732,7 +841,7 @@ function updateBattle(dt){
     const targets=pr.side==="p"?B.enemies:[B.player];
     for(const t of targets){ if(t.dead)continue;
       if(Math.hypot(t.x-pr.x,(t.y-28)-pr.y)<40){ pr.life=0;
-        const {d,eff}=dmgCalc(pr.att,t.mon,pr.move); hurt(t,d,eff,pr.move.type); break; } }
+        const {d,eff,crit}=dmgCalc(pr.att,t.mon,pr.move); hurt(t,d,eff,pr.move.type,pr.att,crit); break; } }
   }
   B.projs=B.projs.filter(pr=>pr.t<pr.life&&pr.x>-40&&pr.x<W+40&&pr.y>-40&&pr.y<H+40);
   // 新星环
@@ -741,7 +850,7 @@ function updateBattle(dt){
     const targets=r.side==="p"?B.enemies:[B.player];
     for(const t of targets){ if(t.dead||r.hit.has(t))continue;
       if(Math.abs(Math.hypot(t.x-r.x,(t.y-24)-r.y)-r.r)<46){ r.hit.add(t);
-        const {d,eff}=dmgCalc(r.att,t.mon,r.move); hurt(t,d,eff,r.move.type); } }
+        const {d,eff,crit}=dmgCalc(r.att,t.mon,r.move); hurt(t,d,eff,r.move.type,r.att,crit); } }
   }
   B.rings=B.rings.filter(r=>r.r<r.max);
   // 陨石
@@ -750,7 +859,7 @@ function updateBattle(dt){
     if(mt.t>=0.55&&!mt.done){ mt.done=true; burst(mt.x,mt.y,mt.color,22,mt.move.type); B.shake=Math.max(B.shake,5); beep(140,0.18,"sawtooth",0.05);
       const targets=mt.side==="p"?B.enemies:[B.player];
       for(const t of targets){ if(!t.dead&&Math.hypot(t.x-mt.x,t.y-mt.y)<84){
-        const {d,eff}=dmgCalc(mt.att,t.mon,Object.assign({},mt.move,{power:mt.move.power*0.55})); hurt(t,d,eff,mt.move.type); } } }
+        const {d,eff,crit}=dmgCalc(mt.att,t.mon,Object.assign({},mt.move,{power:mt.move.power*0.55})); hurt(t,d,eff,mt.move.type,mt.att,crit); } } }
   }
   B.meteors=B.meteors.filter(mt=>mt.t<0.85);
   // 收服动画
@@ -931,15 +1040,39 @@ $("muteBtn").onclick=e=>{ muted=!muted; e.target.textContent="声音："+(muted?
 $("quitBtn").onclick=()=>{ paused=false; B=null; clearSave(); showStart(); };
 // ---------- 层间流程 ----------
 const REWARDS=[
- {ic:"❤️",name:"全队治疗",desc:"全队恢复 45% HP",fn:()=>G.team.forEach(m=>{if(m.hp>0)m.hp=Math.min(m.maxHp,m.hp+m.maxHp*0.45);})},
- {ic:"⚔️",name:"攻击强化",desc:"本局攻击 +10%",fn:()=>G.atkBonus+=0.10},
- {ic:"👟",name:"速度强化",desc:"本局移速 +8%",fn:()=>G.spdBonus+=0.08},
- {ic:"🔴",name:"精灵球补给",desc:"精灵球+3 超级球+1",fn:()=>{G.balls.poke+=3;G.balls.great+=1;}},
- {ic:"💰",name:"金币袋",desc:"获得 220 金币",fn:()=>G.money+=220},
- {ic:"🍬",name:"经验糖果 ×2",desc:"备战页双击精灵使用，加经验",fn:()=>{G.expCandies=(G.expCandies||0)+2}},
- {ic:"🧪",name:"伤药礼包",desc:"伤药+2 复活碎片+1",fn:()=>{G.potions+=2;G.revives+=1;}},
- {ic:"💿",name:"技能学习机",desc:"给一只精灵换一个新技能，自由搭配",fn:()=>showSkillPick()},
- {ic:"🛡️",name:"生命强化",desc:"全队 HP 上限 +12% 并回复",fn:()=>G.team.forEach(m=>{m.maxHp=Math.round(m.maxHp*1.12);m.hp=Math.min(m.maxHp,m.hp+m.maxHp*0.2);})}];
+ {ic:"❤️",name:"全队治疗",desc:"全队恢复 45% HP",w:10,fn:()=>G.team.forEach(m=>{if(m.hp>0)m.hp=Math.min(m.maxHp,m.hp+m.maxHp*0.45);})},
+ {ic:"⚔️",name:"攻击强化",desc:"本局攻击 +10%",w:10,fn:()=>G.atkBonus+=0.10},
+ {ic:"👟",name:"速度强化",desc:"本局移速 +8%",w:7,fn:()=>G.spdBonus+=0.08},
+ {ic:"🔴",name:"精灵球补给",desc:"精灵球+3 超级球+1",w:9,fn:()=>{G.balls.poke+=3;G.balls.great+=1;}},
+ {ic:"💰",name:"金币袋",desc:"获得 220 金币",w:9,fn:()=>G.money+=220},
+ {ic:"🍬",name:"经验糖果 ×2",desc:"备战页双击精灵使用，加经验",w:9,fn:()=>{G.expCandies=(G.expCandies||0)+2}},
+ {ic:"🧪",name:"伤药礼包",desc:"伤药+2 复活碎片+1",w:8,fn:()=>{G.potions+=2;G.revives+=1;}},
+ {ic:"💿",name:"技能学习机",desc:"给一只精灵换一个新技能，自由搭配",w:7,fn:()=>showSkillPick()},
+ {ic:"🛡️",name:"生命强化",desc:"全队 HP 上限 +12% 并回复",w:8,fn:()=>G.team.forEach(m=>{m.maxHp=Math.round(m.maxHp*1.12);m.hp=Math.min(m.maxHp,m.hp+m.maxHp*0.2);})},
+ {ic:"🎁",name:"随机携带道具",desc:"随机获得一件携带道具，备战页「🎒 道具」里装备",w:6,fn:()=>{
+   const id=choice(Object.keys(ITEMS)); addItem(id,1);
+   toast("🎁 获得携带道具「"+ITEMS[id].name+"」！"); }},
+ {ic:"🍭",name:"神奇糖果",desc:"稀有！备战页长按精灵 3 秒直接升 1 级",w:2,fn:()=>{G.candies=(G.candies||0)+1;}},
+ {ic:"🟣",name:"大师球",desc:"稀有！捕捉必中，满血也能直接扔",w:2,fn:()=>{G.balls.master=(G.balls.master||0)+1;}},
+ {ic:"🧰",name:"金币宝箱",desc:"获得随层数增加的大量金币",w:6,fn:()=>{G.money+=300+G.floor*15;}},
+ {ic:"⭐",name:"全队经验",desc:"全队存活成员获得大量经验",w:7,fn:()=>{
+   const amt=60+G.floor*6; G.team.forEach(m=>{ if(m.hp>0) gainXp(m,amt); }); }},
+ {ic:"💥",name:"暴击强化",desc:"本局全队暴击率 +8%（暴击 1.6 倍伤害）",w:6,fn:()=>{
+   G.critBonus=Math.min(0.4,(G.critBonus||0)+0.08); }},
+ {ic:"⏩",name:"冷却强化",desc:"本局全队技能冷却 -10%",w:6,fn:()=>{
+   G.cdBonus=Math.min(0.5,(G.cdBonus||0)+0.10); }},
+ {ic:"🛡️",name:"守护护盾",desc:"下一层开局获得 3.5 秒无敌护盾",w:6,fn:()=>{G.shieldNext=(G.shieldNext||0)+1;}},
+ {ic:"💎",name:"复活礼包",desc:"复活碎片 +2，伤药 +1",w:5,fn:()=>{G.revives+=2;G.potions+=1;}}];
+function pickRewards(n){
+  const pool=[...REWARDS], out=[];
+  while(out.length<n&&pool.length){
+    let tot=0; pool.forEach(r=>tot+=(r.w||10));
+    let x=Math.random()*tot, idx=pool.length-1;
+    for(let i=0;i<pool.length;i++){ x-=(pool[i].w||10); if(x<=0){ idx=i; break; } }
+    out.push(pool.splice(idx,1)[0]);
+  }
+  return out;
+}
 const SHOP=[
  {name:"🔴 精灵球",price:60,fn:()=>G.balls.poke++},
  {name:"🔵 超级球",price:120,fn:()=>G.balls.great++},
@@ -967,7 +1100,7 @@ function winFloor(caught){ prefetchNext(); startMusic("menu"); evolveCheckAll();
   $("rewardSub").textContent="第 "+G.floor+" 层通过 · 获得 💰"+earn+" · 选择一项奖励";
   rewardTaken=false;
   const grid=$("rewardGrid"); grid.innerHTML="";
-  const picks=[...REWARDS].sort(()=>Math.random()-0.5).slice(0,3);
+  const picks=pickRewards(3);
   picks.forEach(r=>{
     const d=document.createElement("div"); d.className="card reward";
     d.innerHTML='<div class="ic">'+r.ic+'</div><b>'+r.name+'</b><small>'+r.desc+'</small>';
@@ -997,13 +1130,15 @@ function renderRewardSide(){ if(G) saveRun(); const bb=$("boxBtn"); if(bb) bb.te
     "<span>🔴 精灵球 ×"+G.balls.poke+"</span><span>🔵 超级球 ×"+G.balls.great+"</span>"+
     "<span>🟡 高级球 ×"+G.balls.ultra+"</span><span>🟣 大师球 ×"+(G.balls.master||0)+"</span>"+
     "<span>🧪 伤药 ×"+G.potions+"</span><span>💎 复活 ×"+G.revives+"</span>"+
-    "<span>🍭 神奇糖果 ×"+(G.candies||0)+"</span><span>🍬 经验糖果 ×"+(G.expCandies||0)+"</span>";
+    "<span>🍭 神奇糖果 ×"+(G.candies||0)+"</span><span>🍬 经验糖果 ×"+(G.expCandies||0)+"</span>"+
+    "<span>🎒 道具 ×"+Object.values(G.items||{}).reduce((a,b)=>a+b,0)+"</span>";
   const tg=$("teamGrid"); tg.innerHTML="";
   G.team.forEach((m,i)=>{
     const sp=DEX[m.dex];
     const d=document.createElement("div"); d.className="card"+(i===G.cur?" sel":"");
     d.innerHTML='<img src="'+portraitUrl(m.dex,m.shiny)+'"><div class="nm">'+(m.shiny?"✨":"")+sp.name+'</div>'+
       '<div class="tp">Lv'+m.level+" "+typeChips(sp)+'</div><div class="tp">HP '+Math.ceil(m.hp)+"/"+m.maxHp+"</div>"+
+      (m.held?'<div class="tp heldLine">'+heldIcon(m.held)+" "+heldName(m.held)+"</div>":"")+
       (m.hp<=0?'<div class="tp" style="color:#f87171">已倒下</div>':"");
     let pressTimer=null, pressFired=false;
     d.addEventListener("pointerdown",()=>{
@@ -1073,16 +1208,19 @@ $("homeBtn").onclick=()=>showStart();
 function saveRun(){
   try{ localStorage.setItem("pokeEndlessRun",JSON.stringify({
     floor:G.floor,money:G.money,balls:G.balls,ballSel:G.ballSel,candies:G.candies||0,expCandies:G.expCandies||0,potions:G.potions,revives:G.revives,
-    team:G.team.map(m=>({dex:m.dex,level:m.level,xp:m.xp,hp:m.hp,maxHp:m.maxHp,shiny:m.shiny,moves:m.moves})),
-    box:(G.box||[]).map(m=>({dex:m.dex,level:m.level,xp:m.xp,hp:m.hp,maxHp:m.maxHp,shiny:m.shiny,moves:m.moves})),
+    items:G.items||{},critBonus:G.critBonus||0,cdBonus:G.cdBonus||0,shieldNext:G.shieldNext||0,
+    team:G.team.map(m=>({dex:m.dex,level:m.level,xp:m.xp,hp:m.hp,maxHp:m.maxHp,shiny:m.shiny,moves:m.moves,held:m.held||null})),
+    box:(G.box||[]).map(m=>({dex:m.dex,level:m.level,xp:m.xp,hp:m.hp,maxHp:m.maxHp,shiny:m.shiny,moves:m.moves,held:m.held||null})),
     cur:G.cur,caught:[...G.caught],kills:G.kills,catches:G.catches,atkBonus:G.atkBonus,spdBonus:G.spdBonus})); }catch(e){}
 }
 function loadRun(){
   try{ const s=JSON.parse(localStorage.getItem("pokeEndlessRun")); if(!s||!s.team||!s.team.length) return false;
     G={floor:s.floor,money:s.money,balls:Object.assign({poke:0,great:0,ultra:0,master:0},s.balls),ballSel:s.ballSel||"poke",candies:s.candies||0,expCandies:s.expCandies||0,potions:s.potions,revives:s.revives,cur:s.cur||0,
+       items:(s.items&&typeof s.items==="object")?s.items:{},
+       critBonus:s.critBonus||0,cdBonus:s.cdBonus||0,shieldNext:s.shieldNext||0,
        caught:new Set(s.caught||[]),kills:s.kills||0,catches:s.catches||0,atkBonus:s.atkBonus||0,spdBonus:s.spdBonus||0,over:false,
-       team:s.team.map(t=>{ const m=makeMon(t.dex,t.level,t.shiny); m.xp=t.xp||0; m.maxHp=t.maxHp||m.maxHp; m.hp=clamp(t.hp,0,m.maxHp); if(Array.isArray(t.moves)&&t.moves.length===4) m.moves=t.moves; return m; }),
-       box:(s.box||[]).filter(t=>DEX[t.dex]).map(t=>{ const m=makeMon(t.dex,t.level,t.shiny); m.xp=t.xp||0; m.maxHp=t.maxHp||m.maxHp; m.hp=clamp(t.hp,0,m.maxHp); if(Array.isArray(t.moves)&&t.moves.length===4) m.moves=t.moves; return m; })};
+       team:s.team.map(t=>{ const m=makeMon(t.dex,t.level,t.shiny); m.xp=t.xp||0; m.maxHp=t.maxHp||m.maxHp; m.hp=clamp(t.hp,0,m.maxHp); m.held=(typeof t.held==="string"&&ITEMS[t.held])?t.held:null; if(Array.isArray(t.moves)&&t.moves.length===4) m.moves=t.moves; return m; }),
+       box:(s.box||[]).filter(t=>DEX[t.dex]).map(t=>{ const m=makeMon(t.dex,t.level,t.shiny); m.xp=t.xp||0; m.maxHp=t.maxHp||m.maxHp; m.hp=clamp(t.hp,0,m.maxHp); m.held=(typeof t.held==="string"&&ITEMS[t.held])?t.held:null; if(Array.isArray(t.moves)&&t.moves.length===4) m.moves=t.moves; return m; })};
     if(G.team.every(m=>m.hp<=0)) return false;
     if(G.team[G.cur].hp<=0) G.cur=G.team.findIndex(m=>m.hp>0);
     evolveCheckAll();
@@ -1482,7 +1620,8 @@ function monCard(m,sel){
   d.innerHTML='<img src="'+portraitUrl(m.dex,m.shiny)+'"><div class="nm">'+(m.shiny?"✨":"")+sp.name+'</div>'+
     '<div class="tp">#'+String(m.dex).padStart(4,"0")+' Lv'+m.level+'</div>'+
     '<div class="tp">'+typeChips(sp)+'</div>'+
-    '<div class="tp">HP '+Math.ceil(m.hp)+"/"+m.maxHp+(m.hp<=0?' <span style="color:#f87171">倒下</span>':"")+'</div>';
+    '<div class="tp">HP '+Math.ceil(m.hp)+"/"+m.maxHp+(m.hp<=0?' <span style="color:#f87171">倒下</span>':"")+'</div>'+
+    (m.held?'<div class="tp heldLine">'+heldIcon(m.held)+" "+heldName(m.held)+"</div>":"");
   return d;
 }
 function sortBox(mode){
@@ -1547,6 +1686,81 @@ $("releaseBtn").onclick=()=>{
   toast("放生了 "+DEX[m.dex].name+"，祝它好运");
   saveRun(); renderBox();
 };
+// ---------- 携带道具装备 / 特殊商场 ----------
+let itemsSel=0;
+function equipItem(m,id){
+  if(!ITEMS[id]) return false;
+  if(!G.items||!(G.items[id]>0)){ toast("背包里没有这个道具"); return false; }
+  if(m.held===id){ toast(DEX[m.dex].name+" 已经携带 "+heldName(id)); return false; }
+  G.items[id]--; if(G.items[id]<=0) delete G.items[id];
+  if(m.held) addItem(m.held,1);
+  m.held=id;
+  toast(heldIcon(id)+" "+DEX[m.dex].name+" 装备了「"+heldName(id)+"」");
+  beep(880,0.15,"triangle",0.06); saveRun();
+  return true;
+}
+function unequipItem(m){
+  if(!m.held){ toast(DEX[m.dex].name+" 没有携带道具"); return false; }
+  addItem(m.held,1);
+  toast("已卸下「"+heldName(m.held)+"」，放回背包");
+  m.held=null; saveRun();
+  return true;
+}
+function buyItem(id){
+  const it=ITEMS[id]; if(!it) return false;
+  if(G.money<it.price){ toast("金币不够，还差 "+(it.price-G.money)+" 金币"); return false; }
+  G.money-=it.price; addItem(id,1);
+  toast(it.ic+" 买到了「"+it.name+"」，去「🎒 道具」里装备");
+  beep(990,0.12,"sine",0.06); saveRun();
+  return true;
+}
+function itemRow(ic,name,desc,right,onclick){
+  const d=document.createElement("button"); d.className="itemRow";
+  d.innerHTML='<span class="ic">'+ic+'</span><span class="grow"><b>'+name+"</b><small>"+desc+'</small></span>'+right;
+  d.onclick=onclick; return d;
+}
+function renderItems(){
+  if(itemsSel>=G.team.length) itemsSel=0;
+  const tg=$("itemsTeamGrid"); tg.innerHTML="";
+  G.team.forEach((m,i)=>{
+    const d=monCard(m,i===itemsSel);
+    d.onclick=()=>{ itemsSel=i; renderItems(); };
+    tg.appendChild(d);
+  });
+  const m=G.team[itemsSel];
+  $("itemsHint").textContent="已选 "+DEX[m.dex].name+"（当前携带："+(m.held?heldIcon(m.held)+" "+heldName(m.held):"无")+"），点下方道具装备";
+  const list=$("itemsList"); list.innerHTML="";
+  const ids=Object.keys(G.items||{}).filter(id=>ITEMS[id]&&G.items[id]>0);
+  if(!ids.length){
+    const d=document.createElement("p"); d.className="sub";
+    d.textContent="背包是空的。胜利奖励里有机会拿到携带道具，也可以去「🏬 特殊商场」购买。";
+    list.appendChild(d);
+  }
+  ids.forEach(id=>{
+    list.appendChild(itemRow(ITEMS[id].ic,ITEMS[id].name,ITEMS[id].desc,
+      '<span class="cnt">×'+G.items[id]+"</span>",
+      ()=>{ if(equipItem(m,id)) renderItems(); }));
+  });
+  if(m.held) list.appendChild(itemRow("🚫","卸下当前道具","把「"+heldName(m.held)+"」放回背包","",
+    ()=>{ if(unequipItem(m)) renderItems(); }));
+}
+function showItems(){ itemsSel=Math.min(G.cur,G.team.length-1); hideAll();
+  $("scrItems").classList.remove("hidden"); renderItems(); }
+function renderMall(){
+  $("mallMoney").textContent="💰 当前金币 "+G.money+" · 买到的道具在「🎒 道具」里装备";
+  const list=$("mallItemList"); list.innerHTML="";
+  Object.keys(ITEMS).forEach(id=>{
+    const it=ITEMS[id], owned=(G.items&&G.items[id])||0;
+    list.appendChild(itemRow(it.ic,it.name,it.desc+(owned?" · 已拥有 ×"+owned:""),
+      '<span class="price">💰'+it.price+"</span>",
+      ()=>{ if(buyItem(id)) renderMall(); }));
+  });
+}
+function showMall(){ hideAll(); $("scrMall").classList.remove("hidden"); renderMall(); }
+$("itemsBtn").onclick=()=>showItems();
+$("mallBtn").onclick=()=>showMall();
+$("itemsCloseBtn").onclick=()=>backToReward();
+$("mallCloseBtn").onclick=()=>backToReward();
 // ---------- 技能学习机 ----------
 let skillMon=null, skillCand=null;
 const SKILL_TEMPLATES=[
