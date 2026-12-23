@@ -206,7 +206,8 @@ body:has(#scrReward:not(.hidden)) .foot{display:none}
   <button class="btn" id="newBtn">开始新挑战</button>
   <button class="btn ghost" id="howBtn">玩法说明</button>
   <p class="sub" id="howText" style="display:none;max-width:560px;text-align:left">
-    · 左半屏拖动 = 移动（电脑 WASD / 方向键）<br>
+    · 左半屏拖动摇杆 = 移动，也可以点哪里走去哪里（电脑 WASD / 方向键）<br>
+    · 长按收服按钮换精灵球；备战页长按精灵 3 秒用神奇糖果<br>
     · 右下 4 个按钮 = 技能（电脑 1-4），冲刺可穿招<br>
     · 野生宝可梦血量低于一半时，点「收服」扔球，成功加入队伍（最多 6 只）<br>
     · 点左上队伍头像可换上场宝可梦<br>
@@ -419,7 +420,7 @@ function enemyLevel(boss){
 }
 function makeEntity(mon,x,y,side,scale){
   return {mon,x,y,vx:0,vy:0,side,scale:scale||2.3,dirx:side==="p"?1:-1,diry:0,
-    anim:"Idle",animT:rnd(0,1),actT:0,hurtT:0,flash:0,status:null,statusT:0,dotT:0,
+    anim:"Idle",animT:rnd(0,1),actT:0,hurtT:0,flash:0,status:null,statusT:0,dotT:0,dashT:0,dashVx:0,dashVy:0,dashCd:0,
     aiT:rnd(0.4,1.2),strafe:choice([-1,1]),dead:false,spawnT:0.6,invuln:0,orbitT:0};
 }
 function startFloor(){
@@ -592,9 +593,9 @@ function resolveCatch(){
 }
 
 // ---------- 输入 ----------
-let joyActive=false,joyId=null,joyOX=0,joyOY=0,joyDX=0,joyDY=0,mouseDown=false;
+let joyActive=false,joyId=null,joyOX=0,joyOY=0,joyDX=0,joyDY=0,mouseDown=false,moveTarget=null,joyStartT=0;
 function joyStart(x,y,id){
-  joyActive=true; joyId=id; joyOX=x; joyOY=y; joyDX=joyDY=0;
+  joyActive=true; joyId=id; joyOX=x; joyOY=y; joyDX=joyDY=0; joyStartT=performance.now();
   const j=$("joy"); j.style.display="block";
   j.style.left=(x-60)+"px"; j.style.top=(y-60)+"px";
   $("joyKnob").style.left="34px"; $("joyKnob").style.top="34px";
@@ -603,35 +604,52 @@ function joyMove(x,y){
   joyDX=clamp((x-joyOX)/46,-1,1); joyDY=clamp((y-joyOY)/46,-1,1);
   $("joyKnob").style.left=(34+joyDX*32)+"px"; $("joyKnob").style.top=(34+joyDY*32)+"px";
 }
-function joyEnd(){ joyActive=false; joyId=null; mouseDown=false; joyDX=joyDY=0; $("joy").style.display="none"; }
+function joyEnd(x,y){
+  // 短按未拖动 = 点按走位
+  if(B&&performance.now()-joyStartT<260&&Math.hypot(joyDX,joyDY)<0.25&&x!=null)
+    moveTarget={x:clamp(x,44,W-44),y:clamp(y,H*0.2,H-56)};
+  joyActive=false; joyId=null; mouseDown=false; joyDX=joyDY=0; $("joy").style.display="none";
+}
 function joyAllowed(e){
   if(!B||paused) return false;
   const t=e.target;
   if(t.closest&&t.closest("button,.card,.screen,#ballPick")) return false;
   return true;
 }
+document.addEventListener("pointerdown",e=>{
+  if(!joyAllowed(e)||joyActive) return;
+  if(e.clientX<W*0.65){ mouseDown=true; joyStart(e.clientX,e.clientY,e.pointerId); }
+});
+document.addEventListener("pointermove",e=>{
+  if(joyActive&&e.pointerId===joyId) joyMove(e.clientX,e.clientY);
+});
+document.addEventListener("pointerup",e=>{
+  if(joyActive&&e.pointerId===joyId) joyEnd(e.clientX,e.clientY);
+});
+document.addEventListener("pointercancel",e=>{
+  if(joyActive&&e.pointerId===joyId) joyEnd(null,null);
+});
+// 旧触摸事件兜底（部分浏览器 pointer 事件不完整）
 document.addEventListener("touchstart",e=>{
-  if(!joyAllowed(e)) return;
-  for(const t of e.changedTouches){
-    if(t.clientX<W*0.6&&!joyActive) joyStart(t.clientX,t.clientY,t.identifier);
-  }
-  if(joyActive) e.preventDefault();
+  if(!joyAllowed(e)||joyActive) return;
+  for(const t of e.changedTouches)
+    if(t.clientX<W*0.65){ joyStart(t.clientX,t.clientY,"t"+t.identifier); e.preventDefault(); }
 },{passive:false});
 document.addEventListener("touchmove",e=>{
   if(!joyActive) return;
-  for(const t of e.changedTouches) if(t.identifier===joyId) joyMove(t.clientX,t.clientY);
+  for(const t of e.changedTouches) if("t"+t.identifier===joyId) joyMove(t.clientX,t.clientY);
   e.preventDefault();
 },{passive:false});
-const endTouch=e=>{ for(const t of e.changedTouches) if(t.identifier===joyId) joyEnd(); };
+const endTouch=e=>{ for(const t of e.changedTouches)
+  if("t"+t.identifier===joyId) joyEnd(t.clientX,t.clientY); };
 document.addEventListener("touchend",endTouch);
 document.addEventListener("touchcancel",endTouch);
-document.addEventListener("mousedown",e=>{
-  if(joyAllowed(e)&&e.clientX<W*0.6){ mouseDown=true; joyStart(e.clientX,e.clientY,"mouse"); }
-});
-document.addEventListener("mousemove",e=>{ if(mouseDown) joyMove(e.clientX,e.clientY); });
-document.addEventListener("mouseup",()=>{ if(mouseDown) joyEnd(); });
 function inputVec(){
   let x=joyDX,y=joyDY;
+  if(!x&&!y&&moveTarget&&B){
+    const dx=moveTarget.x-B.player.x, dy=moveTarget.y-B.player.y, d=Math.hypot(dx,dy);
+    if(d<14) moveTarget=null; else { x=dx/d; y=dy/d; }
+  }
   if(keys["a"]||keys["arrowleft"])x-=1; if(keys["d"]||keys["arrowright"])x+=1;
   if(keys["w"]||keys["arrowup"])y-=1; if(keys["s"]||keys["arrowdown"])y+=1;
   const l=Math.hypot(x,y); if(l>1){x/=l;y/=l;}
@@ -678,7 +696,7 @@ function updateBattle(dt){
   // 玩家移动
   if(!p.dead&&p.dashT<=0){
     const iv=inputVec();
-    const sp=DEX[p.mon.dex].spd*2.05*(1+G.spdBonus)*(p.status==="para"?0.55:1);
+    const sp=DEX[p.mon.dex].spd*2.6*(1+G.spdBonus)*(p.status==="para"?0.55:1);
     p.vx=iv.x*sp; p.vy=iv.y*sp; p.x+=p.vx*dt; p.y+=p.vy*dt;
     if(iv.x||iv.y){ p.dirx=iv.x; p.diry=iv.y; }
   }
@@ -821,6 +839,9 @@ function draw(){
   const ents=[B.player,...B.enemies].sort((a,b)=>a.y-b.y);
   for(const e of ents) drawEnt(e);
   drawCatchBall();
+  if(moveTarget){ ctx.strokeStyle="#ffd94d"; ctx.lineWidth=2.5;
+    ctx.beginPath(); ctx.arc(moveTarget.x,moveTarget.y,13+Math.sin(performance.now()/150)*3,0,6.29); ctx.stroke();
+    ctx.beginPath(); ctx.arc(moveTarget.x,moveTarget.y,3,0,6.29); ctx.fillStyle="#ffd94d"; ctx.fill(); }
   if(B.loading){ ctx.font="bold 17px sans-serif"; ctx.textAlign="center";
     ctx.fillStyle="#fff"; ctx.shadowColor="#000"; ctx.shadowBlur=5;
     ctx.fillText("野生宝可梦出现了…",W/2,H*0.3); ctx.shadowBlur=0;
