@@ -207,7 +207,7 @@ body:has(#scrReward:not(.hidden)) .foot{display:none}
   <button class="btn ghost" id="howBtn">玩法说明</button>
   <p class="sub" id="howText" style="display:none;max-width:560px;text-align:left">
     · 纯站桩对战：双方都不移动，点技能出招，🛡️守住可短暂无敌躲大招<br>
-    · 长按收服按钮换精灵球；备战页长按精灵 3 秒用神奇糖果<br>
+    · 长按收服按钮换精灵球；备战页双击精灵用神奇糖果<br>
     · 右下 4 个按钮 = 技能（电脑 1-4），冲刺可穿招<br>
     · 野生宝可梦血量低于一半时，点「收服」扔球，成功加入队伍（最多 6 只）<br>
     · 点左上队伍头像可换上场宝可梦<br>
@@ -928,6 +928,7 @@ function winFloor(caught){ prefetchNext(); startMusic("menu"); evolveCheckAll();
   });
   renderRewardSide();
 }
+let lastTap={idx:-1,t:0,timer:null};
 function renderRewardSide(){ if(G) saveRun(); const bb=$("boxBtn"); if(bb) bb.textContent="📦 仓库 ("+(G.box?G.box.length:0)+")";
   const row=$("shopRow"); row.innerHTML="";
   const shopItems=[...SHOP];
@@ -953,34 +954,34 @@ function renderRewardSide(){ if(G) saveRun(); const bb=$("boxBtn"); if(bb) bb.te
     d.innerHTML='<img src="'+portraitUrl(m.dex,m.shiny)+'"><div class="nm">'+(m.shiny?"✨":"")+sp.name+'</div>'+
       '<div class="tp">Lv'+m.level+" "+typeChips(sp)+'</div><div class="tp">HP '+Math.ceil(m.hp)+"/"+m.maxHp+"</div>"+
       (m.hp<=0?'<div class="tp" style="color:#f87171">已倒下</div>':"");
-    let pressTimer=null, pressFired=false;
-    d.addEventListener("pointerdown",()=>{
-      pressFired=false; d.style.outline="3px solid #f472b6"; d.style.transition="outline .2s";
-      pressTimer=setTimeout(()=>{
-        pressFired=true; d.style.outline="";
+    d.onclick=()=>{
+      const now=Date.now();
+      if(lastTap.idx===i&&now-lastTap.t<450){ // 双击用神奇糖果
+        clearTimeout(lastTap.timer); lastTap={idx:-1,t:0,timer:null};
         if((G.candies||0)>0){
           G.candies--; m.level++; m.xp=0;
           const oldMax=m.maxHp; m.maxHp=calcMaxHp(m);
           m.hp=Math.min(m.maxHp,Math.max(1,m.hp)+(m.maxHp-oldMax));
           toast("🍭 "+sp.name+" 吃了神奇糖果，升到 "+m.level+" 级！");
           beep(1046,0.3,"triangle",0.08); tryEvolve(m); saveRun(); renderRewardSide();
-        }else toast("没有神奇糖果，商店里随机出现");
-      },3000);
-    });
-    ["pointerup","pointerleave","pointercancel"].forEach(ev=>
-      d.addEventListener(ev,()=>{ clearTimeout(pressTimer); d.style.outline=""; }));
-    d.onclick=()=>{
-      if(pressFired){ pressFired=false; return; }
-      if(m.hp<=0&&G.revives>0){ G.revives--; m.hp=Math.round(m.maxHp*0.5); toast(sp.name+" 复活了！"); }
-      else if(m.hp>0&&m.hp<m.maxHp&&G.potions>0){ G.potions--; m.hp=Math.min(m.maxHp,m.hp+m.maxHp*0.6); toast(sp.name+" 恢复了！"); }
-      else if(m.hp>0){ G.cur=i; toast("下层由 "+sp.name+" 首发"); }
-      else toast("没有复活碎片");
-      renderRewardSide();
+        }else toast("没有神奇糖果，商店里随机出现（800金币）");
+        return;
+      }
+      lastTap.idx=i; lastTap.t=now;
+      clearTimeout(lastTap.timer);
+      lastTap.timer=setTimeout(()=>{ // 单击：用药/复活/设首发
+        lastTap={idx:-1,t:0,timer:null};
+        if(m.hp<=0&&G.revives>0){ G.revives--; m.hp=Math.round(m.maxHp*0.5); toast(sp.name+" 复活了！"); }
+        else if(m.hp>0&&m.hp<m.maxHp&&G.potions>0){ G.potions--; m.hp=Math.min(m.maxHp,m.hp+m.maxHp*0.6); toast(sp.name+" 恢复了！"); }
+        else if(m.hp>0){ G.cur=i; toast("下层由 "+sp.name+" 首发"); }
+        else toast("没有复活碎片");
+        saveRun(); renderRewardSide();
+      },450);
     };
     tg.appendChild(d);
   });
   const tip=document.createElement("p"); tip.className="sub"; tip.style.width="100%";
-  tip.textContent="点队伍成员：受伤用伤药 / 倒下用复活碎片 / 健康设为首发；长按 3 秒用神奇糖果升 1 级（现有 🍭"+(G.candies||0)+"）";
+  tip.textContent="点队伍成员：受伤用伤药 / 倒下用复活碎片 / 健康设为首发；双击精灵用神奇糖果升 1 级（现有 🍭"+(G.candies||0)+"）";
   tg.appendChild(tip);
 }
 $("nextBtn").onclick=()=>{ G.floor++; saveRun(); startFloor(); };
