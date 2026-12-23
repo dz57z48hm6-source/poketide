@@ -206,7 +206,7 @@ body:has(#scrReward:not(.hidden)) .foot{display:none}
   <button class="btn" id="newBtn">开始新挑战</button>
   <button class="btn ghost" id="howBtn">玩法说明</button>
   <p class="sub" id="howText" style="display:none;max-width:560px;text-align:left">
-    · 站桩对战：不用移动，专心放技能、冲刺躲招、收服换宠<br>
+    · 普通战斗双方站桩；Boss 战双方可移动，我方点哪里走去哪里<br>
     · 长按收服按钮换精灵球；备战页长按精灵 3 秒用神奇糖果<br>
     · 右下 4 个按钮 = 技能（电脑 1-4），冲刺可穿招<br>
     · 野生宝可梦血量低于一半时，点「收服」扔球，成功加入队伍（最多 6 只）<br>
@@ -440,7 +440,7 @@ function startFloor(){
     ["Idle","Walk","Attack","Shoot","Hurt","Faint"].forEach(a=>spriteImg(sp.dex,a,em.shiny));
   }
   ["Idle","Walk","Attack","Shoot","Hurt","Faint"].forEach(a=>spriteImg(pm.dex,a,pm.shiny));
-  B.player.invuln=1.0; refreshBallBtn(); $("ballPick").classList.add("hidden");
+  B.player.invuln=1.0; moveTarget=null; refreshBallBtn(); $("ballPick").classList.add("hidden");
   document.querySelector(".foot").style.display="none";
   startMusic(boss?"boss":"battle");
   banner(boss?("⚔️ BOSS · "+DEX[B.enemies[0].mon.dex].name):("第 "+G.floor+" 层 · "+biome().name));
@@ -593,8 +593,46 @@ function resolveCatch(){
 }
 
 // ---------- 输入 ----------
-let moveTarget=null;
-function inputVec(){ return {x:0,y:0}; } // 站桩对战，不手动移动
+let moveTarget=null,joyActive=false,joyId=null;
+function setMoveTarget(x,y){ moveTarget={x:clamp(x,44,W-44),y:clamp(y,H*0.2,H-56)}; }
+function joyAllowed(e){
+  if(!B||!B.boss||paused) return false;
+  const t=e.target;
+  if(t.closest&&t.closest("button,.card,.screen,#ballPick")) return false;
+  return true;
+}
+document.addEventListener("pointerdown",e=>{
+  if(!joyAllowed(e)||joyActive) return;
+  if(e.clientX<W*0.7){ joyActive=true; joyId=e.pointerId; setMoveTarget(e.clientX,e.clientY); }
+});
+document.addEventListener("pointermove",e=>{
+  if(joyActive&&e.pointerId===joyId) setMoveTarget(e.clientX,e.clientY);
+});
+const ptrEnd=e=>{ if(joyActive&&e.pointerId===joyId){ joyActive=false; joyId=null; } };
+document.addEventListener("pointerup",ptrEnd);
+document.addEventListener("pointercancel",ptrEnd);
+document.addEventListener("touchstart",e=>{
+  if(!joyAllowed(e)||joyActive) return;
+  for(const t of e.changedTouches)
+    if(t.clientX<W*0.7){ joyActive=true; joyId="t"+t.identifier;
+      setMoveTarget(t.clientX,t.clientY); e.preventDefault(); }
+},{passive:false});
+document.addEventListener("touchmove",e=>{
+  if(!joyActive) return;
+  for(const t of e.changedTouches)
+    if("t"+t.identifier===joyId) setMoveTarget(t.clientX,t.clientY);
+  e.preventDefault();
+},{passive:false});
+const endTouch=e=>{ for(const t of e.changedTouches)
+  if("t"+t.identifier===joyId){ joyActive=false; joyId=null; } };
+document.addEventListener("touchend",endTouch);
+document.addEventListener("touchcancel",endTouch);
+function inputVec(){
+  if(!B||!B.boss||!moveTarget) return {x:0,y:0};
+  const dx=moveTarget.x-B.player.x, dy=moveTarget.y-B.player.y, d=Math.hypot(dx,dy);
+  if(d<14){ moveTarget=null; return {x:0,y:0}; }
+  return {x:dx/d,y:dy/d};
+}
 
 // ---------- 更新 ----------
 function updateEnt(ent,dt){
@@ -654,7 +692,7 @@ function updateBattle(dt){
     else if(dist<120){ mx=-dx/dist*0.7; my=-dy/dist*0.7; }
     mx+=-dy/dist*e.strafe*0.55; my+=dx/dist*e.strafe*0.55;
     const ml=Math.hypot(mx,my)||1;
-    if(e.dashT<=0&&e.spawnT<=0&&!B.catchAnim){ e.vx=mx/ml*sp; e.vy=my/ml*sp; e.x+=e.vx*dt; e.y+=e.vy*dt; }
+    if(B.boss&&e.dashT<=0&&e.spawnT<=0&&!B.catchAnim){ e.vx=mx/ml*sp; e.vy=my/ml*sp; e.x+=e.vx*dt; e.y+=e.vy*dt; } else { e.vx=0; e.vy=0; }
     // 出招
     const usable=unlockedMoves(e.mon);
     if(e.spawnT<=0&&!p.dead&&!B.catchAnim){
