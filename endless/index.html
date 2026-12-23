@@ -206,7 +206,7 @@ body:has(#scrReward:not(.hidden)) .foot{display:none}
   <button class="btn" id="newBtn">开始新挑战</button>
   <button class="btn ghost" id="howBtn">玩法说明</button>
   <p class="sub" id="howText" style="display:none;max-width:560px;text-align:left">
-    · 左半屏拖动摇杆 = 移动，也可以点哪里走去哪里（电脑 WASD / 方向键）<br>
+    · 点哪里精灵走去哪里，按住拖动跟着手指走（电脑 WASD / 方向键）<br>
     · 长按收服按钮换精灵球；备战页长按精灵 3 秒用神奇糖果<br>
     · 右下 4 个按钮 = 技能（电脑 1-4），冲刺可穿招<br>
     · 野生宝可梦血量低于一半时，点「收服」扔球，成功加入队伍（最多 6 只）<br>
@@ -593,22 +593,9 @@ function resolveCatch(){
 }
 
 // ---------- 输入 ----------
-let joyActive=false,joyId=null,joyOX=0,joyOY=0,joyDX=0,joyDY=0,mouseDown=false,moveTarget=null,joyStartT=0;
-function joyStart(x,y,id){
-  joyActive=true; joyId=id; joyOX=x; joyOY=y; joyDX=joyDY=0; joyStartT=performance.now();
-  const j=$("joy"); j.style.display="block";
-  j.style.left=(x-60)+"px"; j.style.top=(y-60)+"px";
-  $("joyKnob").style.left="34px"; $("joyKnob").style.top="34px";
-}
-function joyMove(x,y){
-  joyDX=clamp((x-joyOX)/46,-1,1); joyDY=clamp((y-joyOY)/46,-1,1);
-  $("joyKnob").style.left=(34+joyDX*32)+"px"; $("joyKnob").style.top=(34+joyDY*32)+"px";
-}
-function joyEnd(x,y){
-  // 短按未拖动 = 点按走位
-  if(B&&performance.now()-joyStartT<260&&Math.hypot(joyDX,joyDY)<0.25&&x!=null)
-    moveTarget={x:clamp(x,44,W-44),y:clamp(y,H*0.2,H-56)};
-  joyActive=false; joyId=null; mouseDown=false; joyDX=joyDY=0; $("joy").style.display="none";
+let joyActive=false,joyId=null,moveTarget=null;
+function setMoveTarget(x,y){
+  moveTarget={x:clamp(x,44,W-44),y:clamp(y,H*0.2,H-56)};
 }
 function joyAllowed(e){
   if(!B||paused) return false;
@@ -618,35 +605,33 @@ function joyAllowed(e){
 }
 document.addEventListener("pointerdown",e=>{
   if(!joyAllowed(e)||joyActive) return;
-  if(e.clientX<W*0.65){ mouseDown=true; joyStart(e.clientX,e.clientY,e.pointerId); }
+  if(e.clientX<W*0.7){ joyActive=true; joyId=e.pointerId; setMoveTarget(e.clientX,e.clientY); }
 });
 document.addEventListener("pointermove",e=>{
-  if(joyActive&&e.pointerId===joyId) joyMove(e.clientX,e.clientY);
+  if(joyActive&&e.pointerId===joyId) setMoveTarget(e.clientX,e.clientY);
 });
-document.addEventListener("pointerup",e=>{
-  if(joyActive&&e.pointerId===joyId) joyEnd(e.clientX,e.clientY);
-});
-document.addEventListener("pointercancel",e=>{
-  if(joyActive&&e.pointerId===joyId) joyEnd(null,null);
-});
-// 旧触摸事件兜底（部分浏览器 pointer 事件不完整）
+const ptrEnd=e=>{ if(joyActive&&e.pointerId===joyId){ joyActive=false; joyId=null; } };
+document.addEventListener("pointerup",ptrEnd);
+document.addEventListener("pointercancel",ptrEnd);
 document.addEventListener("touchstart",e=>{
   if(!joyAllowed(e)||joyActive) return;
   for(const t of e.changedTouches)
-    if(t.clientX<W*0.65){ joyStart(t.clientX,t.clientY,"t"+t.identifier); e.preventDefault(); }
+    if(t.clientX<W*0.7){ joyActive=true; joyId="t"+t.identifier;
+      setMoveTarget(t.clientX,t.clientY); e.preventDefault(); }
 },{passive:false});
 document.addEventListener("touchmove",e=>{
   if(!joyActive) return;
-  for(const t of e.changedTouches) if("t"+t.identifier===joyId) joyMove(t.clientX,t.clientY);
+  for(const t of e.changedTouches)
+    if("t"+t.identifier===joyId) setMoveTarget(t.clientX,t.clientY);
   e.preventDefault();
 },{passive:false});
 const endTouch=e=>{ for(const t of e.changedTouches)
-  if("t"+t.identifier===joyId) joyEnd(t.clientX,t.clientY); };
+  if("t"+t.identifier===joyId){ joyActive=false; joyId=null; } };
 document.addEventListener("touchend",endTouch);
 document.addEventListener("touchcancel",endTouch);
 function inputVec(){
-  let x=joyDX,y=joyDY;
-  if(!x&&!y&&moveTarget&&B){
+  let x=0,y=0;
+  if(moveTarget&&B){
     const dx=moveTarget.x-B.player.x, dy=moveTarget.y-B.player.y, d=Math.hypot(dx,dy);
     if(d<14) moveTarget=null; else { x=dx/d; y=dy/d; }
   }
